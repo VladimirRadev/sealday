@@ -16,10 +16,16 @@ describe('formatCountdown', () => {
     expect(formatCountdown(2 * DAY + 4 * 3_600_000 + 5 * 60_000 + 6_000)).toBe('2 days 04:05:06')
     expect(formatCountdown(DAY + 1000)).toBe('1 day 00:00:01')
   })
-  it('shows years and days for long locks', () => {
-    expect(formatCountdown(365 * DAY * 3 + 14 * DAY + 5000)).toBe('3 years, 14 days')
-    expect(formatCountdown(365 * DAY + 1000)).toBe('1 year, 0 days')
-    expect(formatCountdown(40 * DAY)).toBe('40 days')
+  it('shows calendar years and days for long locks', () => {
+    const from = Date.UTC(2026, 11, 19, 12)
+    expect(formatCountdown(Date.UTC(2029, 11, 19, 12) + 14 * DAY + 5000 - from, from)).toBe('3 years, 14 days')
+    expect(formatCountdown(365 * DAY + 1000, from)).toBe('1 year, 0 days')
+    expect(formatCountdown(40 * DAY, from)).toBe('40 days')
+  })
+  it('does not count a leap day as an extra day', () => {
+    const from = Date.UTC(2026, 11, 19, 12)
+    expect(formatCountdown(Date.UTC(2031, 11, 19, 12) - from, from)).toBe('5 years, 0 days')
+    expect(formatCountdown(Date.UTC(2041, 3, 2, 7) - from, from)).toBe('14 years, 103 days')
   })
   it('rounds partial seconds up so a lock never shows 00:00:00 early', () => {
     expect(formatCountdown(1)).toBe('00:00:01')
@@ -38,11 +44,14 @@ describe('presetOpenAt', () => {
 
 describe('birthdayOpenAt', () => {
   const now = new Date('2026-12-19T12:00:00Z')
-  it('opens on the morning of the birthday at that age', () => {
-    expect(birthdayOpenAt('2023-04-02', 18, now)?.toISOString()).toBe('2041-04-02T07:00:00.000Z')
+  // Local fields: the letter opens at 07:00 on the birthday in the writer's own time zone, whatever it is.
+  const local = (d: Date | null) => d && [d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes()]
+  it('opens on the local morning of the birthday at that age', () => {
+    expect(local(birthdayOpenAt('2023-04-02', 18, now))).toEqual([2041, 4, 2, 7, 0])
+    expect(local(birthdayOpenAt('2023-12-02', 18, now))).toEqual([2041, 12, 2, 7, 0])
   })
   it('moves 29 February to 1 March in a common year', () => {
-    expect(birthdayOpenAt('2024-02-29', 3, now)?.toISOString()).toBe('2027-03-01T07:00:00.000Z')
+    expect(local(birthdayOpenAt('2024-02-29', 3, now))).toEqual([2027, 3, 1, 7, 0])
   })
   it('refuses an age already reached, a bad date or a silly age', () => {
     expect(birthdayOpenAt('2000-01-01', 18, now)).toBeNull()
