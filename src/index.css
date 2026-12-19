@@ -73,7 +73,7 @@ legend { padding: 0 0.4em; color: var(--muted); }
 /* the letter sheet slides up out of an opened envelope */
 .envelope::before { content: ''; position: absolute; left: 12%; right: 12%; top: 10%; height: 52%; border-radius: 2px;
   background: repeating-linear-gradient(#fffdf7 0 12px, #eadcc4 12px 13px); box-shadow: 0 2px 6px #5a3e1d33;
-  transform: translateY(140%); transition: transform 0.9s ease 0.3s; }
+  transform: translateY(200%); transition: transform 0.9s ease 0.3s; }
 .envelope.is-open::before { transform: none; }
 .envelope.is-open .seal { transform: translate(-50%, -50%) scale(0.2) rotate(40deg); opacity: 0; }
 .seal { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); width: 18%; aspect-ratio: 1; border-radius: 50%;

@@ -421,9 +421,9 @@ function Claim({ token, user, onSignedIn, now }: { token: string; user: User | n
         caption={formatCountdown(new Date(info.open_at).getTime() - now)} />
       <p className="center muted">It opens {new Date(info.open_at).toLocaleString(undefined, { dateStyle: 'full', timeStyle: 'short' })}. Until then nobody can read it, {info.author_name || 'its author'} included.</p>
       {user ? (
-        <div className="center"><button className="btn" onClick={keep} disabled={busy}>{busy ? 'Keeping…' : 'Keep it on my shelf'}</button></div>
+        <div className="center"><button className="btn" onClick={keep} disabled={busy}>{busy ? 'Keeping…' : info.claimed ? 'Open it on my shelf' : 'Keep it on my shelf'}</button></div>
       ) : (
-        <AuthForm onSignedIn={onSignedIn} title="Create an account to keep it" />
+        <AuthForm onSignedIn={onSignedIn} title={info.claimed ? 'Someone already kept this letter. If it was you, sign in' : 'Create an account to keep it'} />
       )}
     </section>
   )
