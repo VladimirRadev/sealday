@@ -37,10 +37,14 @@ jobs:
           aws --version
       - name: Start the local stack and apply migrations
         run: |
-          nohup aws amplifygen3 local run --image-version 1.2.1 > /tmp/local-run.log 2>&1 &
+          # No --image-version: a pinned image needs AWS credentials for the signer revocation check.
+          # The pinned CLI above picks the current signed release and verifies it without credentials.
+          nohup aws amplifygen3 local run > /tmp/local-run.log 2>&1 &
+          PID=$!
           # "Local backend is running" is printed after the migrations are applied.
           for i in $(seq 1 120); do
             grep -q "Local backend is running" /tmp/local-run.log && break
+            kill -0 $PID 2>/dev/null || break
             sleep 3
           done
           grep "Local backend is running" /tmp/local-run.log
