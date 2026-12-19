@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "vitest run",
+    "check:seal": "sh scripts/check-seal.sh"
   },
   "dependencies": {
     "@aws-amplifygen3/auth-js": "^1.0.0",
