@@ -25,6 +25,7 @@ export function explain(error: { code?: string; message?: string; status?: numbe
     case 'PASSWORD_TOO_SHORT': return 'Use a password of at least 8 characters.'
     case 'WRITE_CONFLICT': return 'The database refused this letter. The opening time must be in the future.'
     case '42501': return 'You are not allowed to do that.'
+    case '22P02': return 'This link does not match any letter.'
     default: return error.message ?? 'Something went wrong. Try again.'
   }
 }

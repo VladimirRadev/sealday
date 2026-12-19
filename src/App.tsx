@@ -62,7 +62,7 @@ export default function App() {
           : route.page === 'claim' ? <Claim token={route.token} user={user} onSignedIn={setUser} now={clock.now} />
           : !user ? <Landing onSignedIn={setUser} now={clock.now} />
           : route.page === 'write' ? <Write now={clock.now} />
-          : route.page === 'letter' ? <LetterPage id={route.id} user={user} now={clock.now} offset={clock.offset} />
+          : route.page === 'letter' ? <LetterPage key={route.id} id={route.id} user={user} now={clock.now} offset={clock.offset} />
           : <Shelf user={user} now={clock.now} />}
       </main>
       <footer className="footer">
@@ -81,7 +81,7 @@ function Landing({ onSignedIn, now }: { onSignedIn: (u: User) => void; now: numb
           Sealday keeps a letter sealed until the day you choose: your daughter's 18th birthday, a year from today,
           the morning after the exam. Not even you can read it early. The database refuses, not the app.
         </p>
-        <Envelope from="Mum" to="Mila, at 18" color="crimson" caption={formatCountdown(Date.UTC(2041, 3, 2, 7) - now)} />
+        <Envelope from="Mum" to="Mila, at 18" color="crimson" caption={formatCountdown(Date.UTC(2041, 3, 2, 7) - now, now)} />
       </div>
       <AuthForm onSignedIn={onSignedIn} />
     </section>
@@ -137,7 +137,7 @@ async function sealWelcomeLetter(name: string) {
   if (!now) return
   await backend().rpc('seal_letter', {
     p_title: 'Open me in a minute',
-    p_body: `Hello ${name || 'there'},\n\nThis letter was sealed the moment you created your account. For one minute it sat in the database, and nobody could read it: not you, not the app, not someone who set their computer's clock forward. Row level security only lets this row out once the database's own clock reaches the opening time.\n\nNow write the one that matters. Pick a day years away and say the thing you want them to hear then.\n\nSealday`,
+    p_body: `Hello ${name || 'there'},\n\nThis letter was sealed the moment you created your account. For one minute it sat in the database, and nobody could read it through Sealday: not you, not anyone you shared it with, not someone who set their computer's clock forward. Row level security only lets this row out once the database's own clock reaches the opening time.\n\nNow write the one that matters. Pick a day years away and say the thing you want them to hear then.\n\nSealday`,
     p_open_at: presetOpenAt('minute', new Date(now)).toISOString(),
     p_recipient_label: 'Future me',
     p_seal_color: 'gold',
@@ -193,9 +193,9 @@ function LetterGrid({ title, letters, user, now }: { title: string; letters: Let
           const left = new Date(l.open_at).getTime() - now
           return (
             <li key={l.id}>
-              <a href={`#/letter/${l.id}`} className="tile" aria-label={`${l.title}, ${left > 0 ? `opens in ${formatCountdown(left)}` : 'open'}`}>
+              <a href={`#/letter/${l.id}`} className="tile" aria-label={`${l.title}, ${left > 0 ? `opens in ${formatCountdown(left, now)}` : 'open'}`}>
                 <Envelope from={l.author_id === user.id ? 'you' : l.author_name} initial={l.author_name} to={l.recipient_label} color={l.seal_color}
-                  caption={left > 0 ? formatCountdown(left) : 'Open'} open={left <= 0} />
+                  caption={left > 0 ? formatCountdown(left, now) : 'Open'} open={left <= 0} />
                 <span className="tile-title">{l.title}</span>
               </a>
             </li>
@@ -270,7 +270,7 @@ function Write({ now }: { now: number }) {
           <label>Date and time <input type="datetime-local" required value={date} onChange={(e) => setDate(e.target.value)} /></label>
         )}
         <p className="opens" aria-live="polite">
-          {openAt ? <>Opens {openAt.toLocaleString(undefined, { dateStyle: 'full', timeStyle: 'short' })} · in {formatCountdown(openAt.getTime() - now)}</> : 'Pick an opening time in the future.'}
+          {openAt ? <>Opens {openAt.toLocaleString(undefined, { dateStyle: 'full', timeStyle: 'short' })} · in {formatCountdown(openAt.getTime() - now, now)}</> : 'Pick an opening time in the future.'}
         </p>
       </fieldset>
 
@@ -316,15 +316,18 @@ function LetterPage({ id, user, now, offset }: { id: string; user: User; now: nu
     if (!isOpenTime || body !== null) return
     // The screen's countdown can reach zero a moment before the database agrees: ask again until it does.
     let stop = false
+    let tries = 0
     const poll = async () => {
       const rows = await fetchBody()
-      if (stop) return
-      if (rows?.[0]) setBody(rows[0].body)
-      else setTimeout(poll, 1500)
+      if (stop || !rows) return
+      if (rows[0]) setBody(rows[0].body)
+      else if (++tries < 20) setTimeout(poll, 1500)
+      // Still nothing after 30 s: the letter may have been burned, so ask for the envelope again.
+      else backend().from('letters').select('*').eq('id', id).maybeSingle().then(({ data }) => { if (!stop) setLetter(data) })
     }
     poll()
     return () => { stop = true }
-  }, [isOpenTime, body, fetchBody])
+  }, [isOpenTime, body, fetchBody, id])
 
   if (error) return <p className="error center">{error}</p>
   if (letter === undefined) return <p className="muted center">Fetching the letter…</p>
@@ -355,7 +358,7 @@ function LetterPage({ id, user, now, offset }: { id: string; user: User; now: nu
         </article>
       ) : (
         <div className="card center">
-          <p className="big-countdown" aria-live="off">{isOpenTime ? 'Opening…' : formatCountdown(left)}</p>
+          <p className="big-countdown" aria-live="off">{isOpenTime ? 'Opening…' : formatCountdown(left, now)}</p>
           <p className="muted">Opens {new Date(letter.open_at).toLocaleString(undefined, { dateStyle: 'full', timeStyle: 'short' })}</p>
           <p className="small muted">Countdown follows the database's clock{Math.abs(offset) > 2000 ? ` (your device is ${Math.round(offset / 1000)} s off)` : ''}.</p>
           {!isOpenTime && (
@@ -418,7 +421,7 @@ function Claim({ token, user, onSignedIn, now }: { token: string; user: User | n
     <section className="claim">
       <h1 className="center">{info.author_name || 'Someone'} sealed a letter for you</h1>
       <Envelope from={info.author_name} to={info.recipient_label} color={info.seal_color}
-        caption={formatCountdown(new Date(info.open_at).getTime() - now)} />
+        caption={formatCountdown(new Date(info.open_at).getTime() - now, now)} />
       <p className="center muted">It opens {new Date(info.open_at).toLocaleString(undefined, { dateStyle: 'full', timeStyle: 'short' })}. Until then nobody can read it, {info.author_name || 'its author'} included.</p>
       {user ? (
         <div className="center"><button className="btn" onClick={keep} disabled={busy}>{busy ? 'Keeping…' : info.claimed ? 'Open it on my shelf' : 'Keep it on my shelf'}</button></div>
