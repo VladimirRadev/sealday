@@ -15,12 +15,12 @@ function check(name, ok, detail = '') {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`)
 }
 
-async function user(tag) {
+async function user(tag, name = `Check ${tag}`) {
   const backend = createClientFromEnv() // in Node each client is its own session
   const email = `check-${tag}-${Date.now()}@example.com`
   console.log('test user:', email)
   for (const r of [
-    await backend.auth.signUp.email({ email, password, name: `Check ${tag}` }),
+    await backend.auth.signUp.email({ email, password, name }),
     await backend.auth.signIn.email({ email, password }),
   ]) if (r.error) throw new Error(`${tag}: ${r.error.message}`)
   return backend
@@ -31,7 +31,7 @@ const LOCK_SECONDS = 6
 
 const a = await user('author')
 const b = await user('recipient')
-const c = await user('stranger')
+const c = await user('stranger', 'S'.repeat(120)) // a sign-up name longer than a letter may carry
 const anon = createClientFromEnv()
 
 const { data: now } = await a.rpc('server_now')
@@ -57,6 +57,11 @@ try {
 
   const past = await a.rpc('seal_letter', { p_title: 'x', p_body: 'x', p_open_at: new Date(Date.now() - 60_000).toISOString() })
   check('a letter that opens in the past is refused', !!past.error, past.error?.code)
+
+  const long = await c.rpc('seal_letter', { p_title: 'x', p_body: 'x', p_open_at: openAt })
+  const longEnv = await c.from('letters').select('author_name').eq('id', long.data)
+  check('a 120-character sign-up name is cut to 80 on the envelope', longEnv.data?.[0]?.author_name.length === 80, long.error?.message)
+  await c.from('letters').delete().eq('id', long.data)
 
   const forge = await a.from('letters').insert({ title: 'x', open_at: openAt, author_name: 'Someone else' })
   check('author_name cannot be forged by the client', !!forge.error, forge.error?.code)
