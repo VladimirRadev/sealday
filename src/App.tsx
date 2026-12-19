@@ -351,7 +351,7 @@ function LetterPage({ id, user, now, offset }: { id: string; user: User; now: nu
         <article className="paper">
           <p className="small muted">Sealed {new Date(letter.sealed_at).toLocaleString()} · opened {new Date(letter.open_at).toLocaleString()}</p>
           {body.split('\n').map((line, i) => <p key={i}>{line || '\u00a0'}</p>)}
-          <p className="signature">— {mine ? 'you' : letter.author_name}</p>
+          <p className="signature">— {letter.author_name || 'you'}</p>
         </article>
       ) : (
         <div className="card center">

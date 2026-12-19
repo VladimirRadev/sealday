@@ -69,7 +69,12 @@ legend { padding: 0 0.4em; color: var(--muted); }
   border: 1px solid #d6c29f; border-radius: 6px; overflow: hidden; box-shadow: 0 12px 24px -16px #5a3e1d88; }
 .envelope .flap { position: absolute; inset: 0 0 auto 0; height: 46%; background: linear-gradient(180deg, #efe1c6, #e4d2b0);
   clip-path: polygon(0 0, 100% 0, 50% 100%); transform-origin: top; transition: transform 0.9s ease; border-bottom: 1px solid #d6c29f; }
-.envelope.is-open .flap { transform: rotateX(180deg); opacity: 0.4; }
+.envelope.is-open .flap { transform: scaleY(0.12); opacity: 0.6; }
+/* the letter sheet slides up out of an opened envelope */
+.envelope::before { content: ''; position: absolute; left: 12%; right: 12%; top: 10%; height: 52%; border-radius: 2px;
+  background: repeating-linear-gradient(#fffdf7 0 12px, #eadcc4 12px 13px); box-shadow: 0 2px 6px #5a3e1d33;
+  transform: translateY(140%); transition: transform 0.9s ease 0.3s; }
+.envelope.is-open::before { transform: none; }
 .envelope.is-open .seal { transform: translate(-50%, -50%) scale(0.2) rotate(40deg); opacity: 0; }
 .seal { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); width: 18%; aspect-ratio: 1; border-radius: 50%;
   display: grid; place-items: center; color: #fbeedd; font-weight: 700; font-size: clamp(1rem, 3vw, 1.6rem);
@@ -106,11 +111,11 @@ fieldset .row, fieldset > label { margin-top: 0.8rem; }
 .letter-page { max-width: 680px; margin: 0 auto; display: grid; gap: 1.2rem; }
 .letter-page .envelope { max-width: 420px; margin: 0 auto; }
 .big-countdown { font-size: clamp(2rem, 7vw, 3.4rem); font-variant-numeric: tabular-nums; margin: 0.2em 0; font-weight: 600; }
-.paper { background: #fffdf7; border: 1px solid var(--line); border-radius: 4px; padding: 2rem 2.2rem; font-size: 1.12rem; line-height: 1.75;
-  box-shadow: 0 20px 40px -30px #5a3e1d; background-image: repeating-linear-gradient(transparent 0 1.93rem, #e9dcc6 1.93rem 1.97rem);
+.paper { background: #fffdf7; border: 1px solid var(--line); border-radius: 4px; padding: 1.95rem 2.2rem; font-size: 1.12rem; line-height: 1.95rem;
+  box-shadow: 0 20px 40px -30px #5a3e1d; background-image: repeating-linear-gradient(transparent 0 calc(1.95rem - 1px), #e9dcc6 calc(1.95rem - 1px) 1.95rem);
   animation: unfold 0.9s ease both; }
-.paper p { margin: 0; }
-.signature { margin-top: 1rem !important; font-style: italic; text-align: right; }
+.paper p { margin: 0; line-height: 1.95rem; }
+.signature { font-style: italic; text-align: right; }
 @keyframes unfold { from { opacity: 0; transform: translateY(-20px) scaleY(0.8); } to { opacity: 1; transform: none; } }
 .peek { margin-top: 1rem; text-align: left; background: #2b2118; color: #f3e6cf; border-radius: 8px; padding: 0.8rem 1rem; }
 .peek code { font-size: 0.85rem; word-break: break-all; }
@@ -120,7 +125,7 @@ fieldset .row, fieldset > label { margin-top: 0.8rem; }
 
 @media (max-width: 760px) {
   .landing, .row { grid-template-columns: 1fr; }
-  .paper { padding: 1.3rem; }
+  .paper { padding: 1.95rem 1.3rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
