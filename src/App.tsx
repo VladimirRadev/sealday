@@ -144,11 +144,11 @@ async function sealWelcomeLetter(name: string) {
   })
 }
 
-function Envelope({ from, to, color, caption, open = false }: { from: string; to: string; color: string; caption?: string; open?: boolean }) {
+function Envelope({ from, to, color, caption, open = false, initial = from }: { from: string; to: string; color: string; caption?: string; open?: boolean; initial?: string }) {
   return (
     <div className={`envelope ${open ? 'is-open' : ''}`}>
       <div className="flap" />
-      <div className={`seal seal-${color}`} aria-hidden>{(from.trim()[0] ?? 'S').toUpperCase()}</div>
+      <div className={`seal seal-${color}`} aria-hidden>{(initial.trim()[0] ?? 'S').toUpperCase()}</div>
       <div className="address">
         <span className="small">From {from || 'someone'}</span>
         <strong>To {to}</strong>
@@ -194,7 +194,7 @@ function LetterGrid({ title, letters, user, now }: { title: string; letters: Let
           return (
             <li key={l.id}>
               <a href={`#/letter/${l.id}`} className="tile" aria-label={`${l.title}, ${left > 0 ? `opens in ${formatCountdown(left)}` : 'open'}`}>
-                <Envelope from={l.author_id === user.id ? 'you' : l.author_name} to={l.recipient_label} color={l.seal_color}
+                <Envelope from={l.author_id === user.id ? 'you' : l.author_name} initial={l.author_name} to={l.recipient_label} color={l.seal_color}
                   caption={left > 0 ? formatCountdown(left) : 'Open'} open={left <= 0} />
                 <span className="tile-title">{l.title}</span>
               </a>
@@ -345,7 +345,7 @@ function LetterPage({ id, user, now, offset }: { id: string; user: User; now: nu
   return (
     <section className="letter-page">
       <a href="#/" className="link">← Your letters</a>
-      <Envelope from={mine ? 'you' : letter.author_name} to={letter.recipient_label} color={letter.seal_color} open={body !== null} />
+      <Envelope from={mine ? 'you' : letter.author_name} initial={letter.author_name} to={letter.recipient_label} color={letter.seal_color} open={body !== null} />
       <h1 className="center">{letter.title}</h1>
       {body !== null ? (
         <article className="paper">
