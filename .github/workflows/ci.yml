@@ -29,24 +29,22 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - name: Install the latest AWS CLI v2 (amplifygen3 commands)
+      - name: Install AWS CLI v2.44.5 (amplifygen3 commands)
         run: |
-          curl -sSfL https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip -o /tmp/awscliv2.zip
+          curl -sSfL https://awscli.amazonaws.com/awscli-exe-linux-x86_64-2.44.5.zip -o /tmp/awscliv2.zip
           unzip -q /tmp/awscliv2.zip -d /tmp/awscli
           sudo /tmp/awscli/aws/install --update
           aws --version
       - name: Start the local stack and apply migrations
         run: |
-          nohup aws amplifygen3 local run > /tmp/local-run.log 2>&1 &
+          nohup aws amplifygen3 local run --image-version 1.2.1 > /tmp/local-run.log 2>&1 &
+          # "Local backend is running" is printed after the migrations are applied.
           for i in $(seq 1 120); do
-            curl -fs http://localhost:3001/health >/dev/null && break
+            grep -q "Local backend is running" /tmp/local-run.log && break
             sleep 3
           done
+          grep "Local backend is running" /tmp/local-run.log
           curl -fs http://localhost:3001/health
-          for i in $(seq 1 40); do
-            grep -qi "localhost:5173" /tmp/local-run.log && break
-            sleep 3
-          done
           aws amplifygen3 local db lint
       - run: npm run check:seal
       - if: failure()
