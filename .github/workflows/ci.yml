@@ -1,0 +1,53 @@
+name: CI
+on:
+  push:
+  pull_request:
+
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  # Boots the real Amplify Gen 3 local backend (Postgres + auth + Data API) and proves the time lock.
+  rls:
+    runs-on: ubuntu-latest
+    env:
+      AWS_DEFAULT_REGION: us-east-1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Install the latest AWS CLI v2 (amplifygen3 commands)
+        run: |
+          curl -sSfL https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip -o /tmp/awscliv2.zip
+          unzip -q /tmp/awscliv2.zip -d /tmp/awscli
+          sudo /tmp/awscli/aws/install --update
+          aws --version
+      - name: Start the local stack and apply migrations
+        run: |
+          nohup aws amplifygen3 local run > /tmp/local-run.log 2>&1 &
+          for i in $(seq 1 120); do
+            curl -fs http://localhost:3001/health >/dev/null && break
+            sleep 3
+          done
+          curl -fs http://localhost:3001/health
+          for i in $(seq 1 40); do
+            grep -qi "localhost:5173" /tmp/local-run.log && break
+            sleep 3
+          done
+          aws amplifygen3 local db lint
+      - run: npm run check:seal
+      - if: failure()
+        run: cat /tmp/local-run.log
