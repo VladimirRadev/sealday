@@ -165,6 +165,23 @@ export type Database = {
     Functions: {
       age_at: { Args: { p_at?: string; p_opens_at: string }; Returns: number }
       claim_letter: { Args: { p_token: string }; Returns: string }
+      open_answers: {
+        Args: { p_child_id: string; p_question_no?: number }
+        Returns: {
+          age: number
+          audio: string
+          audio_type: string
+          question: string
+          question_no: number
+          words: string
+        }[]
+      }
+      open_letter: {
+        Args: { p_letter_id: string }
+        Returns: {
+          body: string
+        }[]
+      }
       peek_letter: {
         Args: { p_token: string }
         Returns: {

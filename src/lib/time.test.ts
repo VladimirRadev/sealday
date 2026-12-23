@@ -71,6 +71,11 @@ describe('ageAt', () => {
     expect(ageAt(opens, Date.UTC(2041, 3, 1, 12))).toBe(17)
     expect(ageAt(opens, Date.UTC(2041, 3, 2, 6))).toBe(18)
   })
+  it('turns 29 February back to the 28th, like Postgres', () => {
+    // Born on 1 March 2026 in Tokyo: the 18th birthday begins on 29 February 2044 in UTC.
+    expect(ageAt('2044-02-29T22:00:00Z', Date.UTC(2031, 1, 28, 14))).toBe(4)
+    expect(ageAt('2044-02-29T22:00:00Z', Date.UTC(2031, 1, 28, 15))).toBe(5)
+  })
   it('is zero in the first year', () => {
     expect(ageAt(opens, Date.UTC(2023, 3, 2, 1))).toBe(0)
   })
@@ -84,8 +89,9 @@ describe('ageAt', () => {
 
 describe('birthday', () => {
   it('gives the day a child reaches an age', () => {
-    expect(birthday('2041-04-02T07:00:00Z', 4).toISOString()).toBe('2027-04-02T07:00:00.000Z')
-    expect(birthday('2041-04-02T07:00:00Z', 18).toISOString()).toBe('2041-04-02T07:00:00.000Z')
+    expect(birthday(new Date(2041, 3, 2, 7).toISOString(), 4)).toEqual(new Date(2027, 3, 2, 7))
+    // The same instant is still 29 February in UTC when it is morning in Sofia or Tokyo.
+    expect(birthday(new Date(2044, 2, 1, 7).toISOString(), 5)).toEqual(new Date(2031, 2, 1, 7))
   })
 })
 

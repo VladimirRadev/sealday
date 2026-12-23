@@ -93,7 +93,9 @@ for (let q = 0; q < 5; q++) {
   labels.push(await big()); await space(); await sleep(1500)
   labels.push(await big())
   if (q === 0) await shot('5-recording')
-  await space(); await sleep(400)
+  await space()
+  if (q === 4) await space() // a double tap on Stop: it must not close the envelope
+  await sleep(q === 4 ? 1200 : 400)
   labels.push(await big())
   if (q < 4) await space()
 }
@@ -120,13 +122,12 @@ await shot('7-shelf')
 // 4. A practice envelope: record, wait for the real date, listen.
 await goTo('/practice')
 await js('document.querySelector(".birthday .btn-big").focus()')
-await space(); await sleep(2000); await space(); await sleep(400); await space()
-for (let i = 0; i < 4; i++) { await press(i < 3 ? 'Skip' : 'Close it without'); await sleep(200) }
+for (let q = 0; q < 5; q++) { await space(); await sleep(1800); await space(); await sleep(1200); await space() }
 check('the practice envelope closes', await until('It opens in 00:0'))
 await sleep(1000); await space()
 check('it is locked during its minute', await until('an empty list is the real reply'))
 await goTo('/')
-check('after its minute the envelope opens by itself', await js('for (let i = 0; i < 400; i++) { if (document.querySelector(".answers .play")) return true; await new Promise((r) => setTimeout(r, 200)) } return false'))
+check('after its minute the envelope opens by itself, with all five recordings', await js('for (let i = 0; i < 400; i++) { if (document.querySelectorAll(".answers .play").length === 5) return true; await new Promise((r) => setTimeout(r, 200)) } return false'))
 await sleep(600); await shot('8-opened')
 await js('document.querySelector(".answers .play").click()'); await sleep(1200)
 const heard = await js('const a = document.querySelector("audio"); const sound = await (await fetch(a.src)).blob(); return { at: a.currentTime, error: a.error?.message ?? null, type: sound.type, bytes: sound.size, wave: document.querySelectorAll(".answers .wave line").length }')

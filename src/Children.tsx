@@ -122,7 +122,8 @@ function Shelf({ child, envelopes, now, onChange }: { child: Child; envelopes: S
       {!open && !practice && envelopes.length > 0 && !picked && <p className="muted small">Press an envelope to try to listen.</p>}
       {picked && !open && (
         <div className="act">
-          <Refusal key={picked.id} envelopeId={picked.id} opensAt={child.opens_at} />
+          <Refusal key={picked.id} childId={child.id} opensAt={child.opens_at} />
+          <p>This envelope was closed on {formatDay(new Date(picked.sealed_at))}.</p>
           <button className="link" onClick={() => remove('envelopes', picked.id, `Burn the envelope of age ${picked.age}? The recording is deleted for good.`)}>Burn this envelope</button>
         </div>
       )}
@@ -147,14 +148,12 @@ function Opened({ child, envelopes }: { child: Child; envelopes: SealedEnvelope[
     const urls: string[] = []
     // The clock on the screen can be a moment ahead of the database: ask again until it agrees.
     const load = async (tries: number) => {
-      const ask = backend().from('answers').select('*, envelopes!inner(age, child_id)').eq('envelopes.child_id', child.id)
-      const { data, error } = await (single ? ask : ask.eq('question_no', question + 1)).order('question_no')
+      const { data, error } = await backend().rpc('open_answers', { p_child_id: child.id, ...(!single && { p_question_no: question + 1 }) })
       if (stop) return
       if (error) return setError(explain(error))
       if (!data.length && tries < 5) { setTimeout(() => load(tries + 1), 1500); return }
-      const rows = data.toSorted((a, b) => a.envelopes.age - b.envelopes.age)
-      const next = await Promise.all(rows.map(async (r): Promise<Voice> => {
-        const voice = { label: single ? r.question : String(r.envelopes.age), age: r.envelopes.age, words: r.words }
+      const next = await Promise.all(data.map(async (r): Promise<Voice> => {
+        const voice = { label: single ? r.question : String(r.age), age: r.age, words: r.words }
         if (!r.audio) return { ...voice, peaks: [] }
         const bytes = fromHex(r.audio)
         const url = URL.createObjectURL(new Blob([bytes], { type: r.audio_type ?? '' }))

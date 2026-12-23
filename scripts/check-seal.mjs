@@ -28,8 +28,12 @@ try {
   check('author sees the envelope at once', env.data?.length === 1 && env.data[0].author_name === 'Check author')
   const token = env.data?.[0]?.claim_token
 
-  const early = await a.from('letter_bodies').select('body').eq('letter_id', id)
+  const early = await a.rpc('open_letter', { p_letter_id: id })
   check('author cannot read the body before open_at', !early.error && early.data.length === 0)
+
+  // Not even a filter may touch the words: its response time would tell whether a guess was right.
+  const guess = await a.from('letter_bodies').select('letter_id').gt('body', 'Dear')
+  check('nobody can filter the table of bodies', guess.error?.code === '42501', guess.error?.code)
 
   const redate = await a.from('letters').update({ open_at: new Date(0).toISOString() }).eq('id', id).select()
   check('author cannot re-date a sealed letter', !!redate.error || redate.data?.length === 0, redate.error?.code)
@@ -62,7 +66,7 @@ try {
   check('third user still sees nothing', (await c.from('letters').select('id').eq('id', id)).data?.length === 0)
 
   check('recipient sees the envelope after claiming', (await b.from('letters').select('id').eq('id', id)).data?.length === 1)
-  const bEarly = await b.from('letter_bodies').select('body').eq('letter_id', id)
+  const bEarly = await b.rpc('open_letter', { p_letter_id: id })
   check('recipient cannot read the body before open_at', !bEarly.error && bEarly.data.length === 0)
 
   const insertBody = await b.from('letter_bodies').insert({ letter_id: id, body: 'tampered' })
@@ -70,13 +74,13 @@ try {
 
   await sleep(LOCK_SECONDS * 1000 + 1500)
 
-  const bOpen = await b.from('letter_bodies').select('body').eq('letter_id', id)
+  const bOpen = await b.rpc('open_letter', { p_letter_id: id })
   check('after open_at the recipient reads the body', bOpen.data?.[0]?.body === secret)
-  const aOpen = await a.from('letter_bodies').select('body').eq('letter_id', id)
+  const aOpen = await a.rpc('open_letter', { p_letter_id: id })
   check('after open_at the author reads the body', aOpen.data?.[0]?.body === secret)
-  const cOpen = await c.from('letter_bodies').select('body').eq('letter_id', id)
+  const cOpen = await c.rpc('open_letter', { p_letter_id: id })
   check('after open_at the stranger still reads nothing', !cOpen.error && cOpen.data.length === 0)
-  const anonOpen = await anon.from('letter_bodies').select('body').eq('letter_id', id)
+  const anonOpen = await anon.rpc('open_letter', { p_letter_id: id })
   check('signed out reads nothing', !!anonOpen.error || anonOpen.data.length === 0, anonOpen.error?.code)
 } finally {
   if (id) await a.from('letters').delete().eq('id', id) // the body goes with it (on delete cascade)

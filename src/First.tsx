@@ -35,7 +35,7 @@ export function First({ now }: { now: number }) {
           {step === 'said' ? 'Close the envelope' : step === 'closed' ? 'Try to listen' : `Go to the morning of ${formatDay(opens)}`}
         </button>
         {step === 'closed' && <p className="muted" role="status">Closed. It opens in {formatWait(opens, now)}.</p>}
-        {step === 'refused' && <Refusal envelopeId={EXAMPLE.envelopeId} opensAt={EXAMPLE.opensAt} />}
+        {step === 'refused' && <Refusal childId={EXAMPLE.childId} opensAt={EXAMPLE.opensAt} />}
         <p className="muted small">Mila is a made-up example. <a href="#/start">Start with your own child</a></p>
       </div>
       <div className="row-of-years">

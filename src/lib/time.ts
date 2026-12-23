@@ -76,12 +76,17 @@ export function birthdayOpenAt(birthdate: string, age: number, serverNow: Date):
 
 /** The day a child turns `age`, from the opening moment on the 18th birthday. */
 export function birthday(opensAt: string, age: number): Date {
-  return new Date(addYears(new Date(opensAt).getTime(), age - 18))
+  const d = new Date(opensAt)
+  return new Date(d.getFullYear() + age - 18, d.getMonth(), d.getDate(), 7)
 }
 
 /** Age in full years at `now`, counted like age_at() in the database: from midnight, 7 hours before the opening. */
 export function ageAt(opensAt: string, now: number): number {
-  const born = addYears(new Date(opensAt).getTime() - 7 * HOUR, -18)
+  const birth = new Date(new Date(opensAt).getTime() - 7 * HOUR)
+  const day = birth.getUTCDate()
+  birth.setUTCFullYear(birth.getUTCFullYear() - 18)
+  if (birth.getUTCDate() !== day) birth.setUTCDate(0) // 29 February goes back to the 28th, as in Postgres
+  const born = birth.getTime()
   let age = 0
   while (addYears(born, age + 1) <= now) age++
   return age

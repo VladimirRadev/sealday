@@ -3,8 +3,8 @@ import { backend, explain, SEAL_COLORS, type Child, type Letter, type SealColor 
 import { Birthday } from './Birthday'
 import { Children } from './Children'
 import { Example, First } from './First'
-import { leave } from './lib/leave'
-import { birthdayOpenAt, formatCountdown, PRESETS, presetOpenAt, type Preset } from './lib/time'
+import { mayLeave } from './lib/leave'
+import { ageAt, birthdayOpenAt, formatCountdown, PRESETS, presetOpenAt, type Preset } from './lib/time'
 
 type User = { id: string; name?: string | null; email?: string | null }
 type Route = { page: 'home' | 'example' | 'start' | 'practice' | 'letters' | 'write' }
@@ -45,9 +45,7 @@ export default function App() {
   useEffect(() => {
     let here = window.location.hash
     const onHash = () => {
-      if (leave.guarded && !confirm('Leave this page? The answers are not in an envelope yet, and they will be lost.')) {
-        return history.pushState(null, '', here || '#/')
-      }
+      if (!mayLeave()) return history.pushState(null, '', here || '#/')
       here = window.location.hash
       setRoute(parseRoute(here))
       window.scrollTo(0, 0)
@@ -62,7 +60,7 @@ export default function App() {
     else if (user === null) localStorage.removeItem('sealday-signed-in')
   }, [user])
 
-  const signOut = async () => { await backend().auth.signOut(); setUser(null); go('/') }
+  const signOut = async () => { if (!mayLeave()) return; await backend().auth.signOut(); setUser(null); go('/') }
 
   return (
     <div className="app">
@@ -88,7 +86,7 @@ export default function App() {
           : <Children now={clock.now} />}
       </main>
       <footer className="footer">
-        The lock lives in the database: row level security on Amplify Gen 3 keeps every envelope closed until its day.
+        The lock lives in the database on AWS Amplify Gen 3: its own clock keeps every envelope closed until the day.
       </footer>
       {/* The uneven edge of a crayon, for the handwriting and the sound waves. */}
       <svg width="0" height="0" aria-hidden><filter id="crayon"><feTurbulence type="fractalNoise" baseFrequency="0.09" numOctaves="2" /><feDisplacementMap in="SourceGraphic" scale="3.5" /></filter></svg>
@@ -98,16 +96,20 @@ export default function App() {
 
 /** Finds the child of a birthday page. */
 function Ask({ id, now }: { id: string; now: number }) {
-  const [child, setChild] = useState<Child | null | undefined>(undefined)
+  const [child, setChild] = useState<(Child & { envelopes: { age: number }[] }) | null | undefined>(undefined)
   const [error, setError] = useState('')
   useEffect(() => {
-    backend().from('children').select('*').eq('id', id).maybeSingle().then(({ data, error }) => {
+    backend().from('children').select('*, envelopes(age)').eq('id', id).maybeSingle().then(({ data, error }) => {
       if (error) setError(explain(error)); else setChild(data)
     })
   }, [id])
   if (error) return <p className="error center" role="alert">{error}</p>
   if (child === undefined) return <p className="muted center">One moment…</p>
   if (child === null) return <div className="card empty"><p>This shelf does not exist or is not yours to see.</p><a href="#/">Back to your shelf</a></div>
+  // `child` was read when the page opened, so the envelope that this page closes itself is not in it.
+  if (child.envelopes.some((e) => e.age === ageAt(child.opens_at, now))) {
+    return <div className="card empty"><p>The envelope of this year is closed already. The next one waits for the next birthday.</p><a href="#/">Back to your shelf</a></div>
+  }
   return <Birthday child={child} now={now} />
 }
 
@@ -177,7 +179,7 @@ async function sealWelcomeLetter(name: string) {
   if (!now) return
   await backend().rpc('seal_letter', {
     p_title: 'Open me in a minute',
-    p_body: `Hello ${name || 'there'},\n\nThis letter was sealed the moment you created your account. For one minute it sat in the database, and nobody could read it through Sealday: not you, not anyone you shared it with, not someone who set their computer's clock forward. Row level security only lets this row out once the database's own clock reaches the opening time.\n\nNow write the one that matters. Pick a day years away and say the thing you want them to hear then.\n\nSealday`,
+    p_body: `Hello ${name || 'there'},\n\nThis letter was sealed the moment you created your account. For one minute it sat in the database, and nobody could read it through Sealday: not you, not anyone you shared it with, not someone who set their computer's clock forward. The database only lets the words out once its own clock reaches the opening time.\n\nNow write the one that matters. Pick a day years away and say the thing you want them to hear then.\n\nSealday`,
     p_open_at: presetOpenAt('minute', new Date(now)).toISOString(),
     p_recipient_label: 'Future me',
     p_seal_color: 'gold',
@@ -344,7 +346,7 @@ function LetterPage({ id, user, now, offset }: { id: string; user: User; now: nu
   }, [id])
 
   const fetchBody = useCallback(async () => {
-    const { data, error } = await backend().from('letter_bodies').select('body').eq('letter_id', id)
+    const { data, error } = await backend().rpc('open_letter', { p_letter_id: id })
     if (error) { setError(explain(error)); return null }
     return data
   }, [id])
@@ -376,7 +378,7 @@ function LetterPage({ id, user, now, offset }: { id: string; user: User; now: nu
   const claimUrl = `${window.location.origin}${window.location.pathname}#/claim/${letter.claim_token}`
   const tryPeek = async () => {
     const rows = await fetchBody()
-    setPeek(rows ? `GET /rest/letter_bodies?letter_id=eq.${letter.id.slice(0, 8)}…  →  ${JSON.stringify(rows)}` : '')
+    setPeek(rows ? `POST /rest/rpc/open_letter (letter ${letter.id.slice(0, 8)}…)  →  ${JSON.stringify(rows)}` : '')
   }
   const burn = async () => {
     if (!confirm('Burn this letter? It is deleted for good, for you and the recipient.')) return
@@ -406,7 +408,7 @@ function LetterPage({ id, user, now, offset }: { id: string; user: User; now: nu
               {peek && (
                 <div className="peek" role="status">
                   <code>{peek}</code>
-                  <p className="small">The Data API answered with an empty list. Row level security hid the row; there was nothing for the app to unlock.</p>
+                  <p className="small">The database answered with an empty list. It looks at its own clock first; there was nothing for the app to unlock.</p>
                 </div>
               )}
             </>

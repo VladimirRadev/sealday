@@ -49,8 +49,13 @@ jobs:
           done
           grep "Local backend is running" /tmp/local-run.log
           curl -fs http://localhost:3001/health
-          aws amplifygen3 local db lint
+          aws amplifygen3 local db lint --schema public,private --fail-on error
       - run: npm run check:seal
+      - name: Deleted means deleted
+        run: |
+          # The test users are gone. Only the five answers of the made-up example may be left, also behind the lock.
+          aws amplifygen3 local db query "select (select count(*) from public.answers) || ' answers, ' || (select count(*) from public.envelopes) || ' envelope, ' || (select count(*) from public.children) || ' child' as rest" | tee /tmp/rest.txt
+          grep -q "5 answers, 1 envelope, 1 child" /tmp/rest.txt
       - name: The whole idea in a real browser with a fake microphone
         if: always()
         run: |

@@ -25,8 +25,10 @@ export function Birthday({ child, now }: { child?: Child; now: number }) {
   const [busy, setBusy] = useState(false)
   const [typing, setTyping] = useState(false)
   const [problem, setProblem] = useState('')
-  const [closed, setClosed] = useState<{ envelopeId: string; opensAt: string } | null>(null)
+  const [closed, setClosed] = useState<{ childId: string; opensAt: string } | null>(null)
   const [asked, setAsked] = useState(false)
+  const stoppedAt = useRef(0)
+  const gone = useRef(false)
   const mic = useRef<{ stream: MediaStream; context: AudioContext; analyser: AnalyserNode } | null>(null)
 
   const draft = drafts[step]
@@ -48,7 +50,10 @@ export function Birthday({ child, now }: { child?: Child; now: number }) {
     mic.current?.context.close()
     mic.current = null
   }
-  useEffect(() => letGoOfMic, [])
+  useEffect(() => {
+    gone.current = false
+    return () => { gone.current = true; letGoOfMic() }
+  }, [])
 
   const record = async () => {
     setProblem('')
@@ -61,7 +66,9 @@ export function Birthday({ child, now }: { child?: Child; now: number }) {
     try {
       if (!mic.current) {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1 } })
+        if (gone.current) return stream.getTracks().forEach((t) => t.stop()) // the page was left while the browser asked
         const context = new AudioContext()
+        void context.resume() // Safari can start it suspended, and then every recording would look silent
         const analyser = context.createAnalyser()
         context.createMediaStreamSource(stream).connect(analyser)
         mic.current = { stream, context, analyser }
@@ -84,6 +91,7 @@ export function Birthday({ child, now }: { child?: Child; now: number }) {
         clearInterval(timer)
         stream.getTracks().forEach((t) => { t.enabled = false })
         setRecorder(null)
+        stoppedAt.current = Date.now()
         const seconds = (Date.now() - startedAt) / 1000
         const blob = new Blob(parts, { type: type.store })
         if (seconds < 0.7 || !blob.size) return setProblem('That was too short to keep. Press the button, let the child speak, then press it again.')
@@ -124,14 +132,19 @@ export function Birthday({ child, now }: { child?: Child; now: number }) {
         target = data
         made = data.id
       }
-      const { data, error } = await backend().rpc('seal_envelope', { p_child_id: target.id, p_answers: answers })
-      if (error || !data) {
+      const sealed = await backend().rpc('seal_envelope', { p_child_id: target.id, p_answers: answers })
+      let done = !!sealed.data
+      if (!done) { // the reply can get lost after the envelope was closed: look before saying that it failed
+        const { data } = await backend().from('envelopes').select('age').eq('child_id', target.id)
+        done = !!data?.some((e) => !child || e.age === age)
+      }
+      if (!done) {
         if (made) await backend().from('children').delete().eq('id', made)
-        return setProblem(`${explain(error)} Your answers are still on this page.`)
+        return setProblem(`${explain(sealed.error)} Your answers are still on this page.`)
       }
       letGoOfMic()
       setTimeout(() => setDrafts(QUESTIONS.map(() => ({ words: '' }))), 1500) // the page forgets them too, once the paper is inside
-      setClosed({ envelopeId: data, opensAt: target.opens_at })
+      setClosed({ childId: target.id, opensAt: target.opens_at })
     } finally { setBusy(false) }
   }
 
@@ -141,6 +154,8 @@ export function Birthday({ child, now }: { child?: Child; now: number }) {
     if (closed) return setAsked(true)
     if (recorder) return recorder.stop()
     if (!answered(draft)) return record()
+    // The second tap of a double tap on Stop must not close the envelope, and neither may a tap that comes just after 30 seconds.
+    if (last && Date.now() - stoppedAt.current < 1000) return
     return last ? close() : go(step + 1)
   }
   const label = closed ? 'Try to listen'
@@ -153,7 +168,7 @@ export function Birthday({ child, now }: { child?: Child; now: number }) {
   return (
     <section className="birthday">
       <p className="muted">{child ? `${child.name}, ${inWords(age!)} years old` : 'A practice envelope for yourself. It opens one minute after you close it.'}</p>
-      <h1 aria-live="polite">{closed ? 'Closed. Nobody can listen again, not even you.' : QUESTIONS[step]}</h1>
+      <h1 aria-live="polite">{!closed ? QUESTIONS[step] : child ? 'Closed. Nobody can listen again, not even you.' : 'Closed. For one minute nobody can listen, not even you.'}</h1>
       {!closed && (
         <ol className="steps" aria-label={`Question ${step + 1} of ${QUESTIONS.length}`}>
           {QUESTIONS.map((q, i) => <li key={q} className={i === step ? 'now' : answered(drafts[i]) ? 'done' : ''} />)}
@@ -175,10 +190,10 @@ export function Birthday({ child, now }: { child?: Child; now: number }) {
         {problem && <p className="error" role="alert">{problem}</p>}
         {closed ? (
           <>
-            {asked && left > 0 && <Refusal envelopeId={closed.envelopeId} opensAt={closed.opensAt} />}
+            {asked && left > 0 && <Refusal childId={closed.childId} opensAt={closed.opensAt} />}
             <p><a href="#/">{left > 0 ? 'Go to the shelf' : 'Open it on the shelf'}</a></p>
           </>
-        ) : !recorder && (
+        ) : !recorder && !busy && (
           <>
             {(typing || draft.sound || draft.words) && (
               <label className="words">
