@@ -29,16 +29,16 @@ function useServerClock() {
       const { data } = await backend().rpc('server_now')
       if (data) setOffset(new Date(data).getTime() - (sent + Date.now()) / 2)
     }
-    sync()
-    const resync = setInterval(sync, 5 * 60_000)
+    sync() // once: asking again on a timer would keep a sleeping free backend awake for every forgotten tab
     const t = setInterval(() => setTick(Date.now()), 1000)
-    return () => { clearInterval(resync); clearInterval(t) }
+    return () => clearInterval(t)
   }, [])
   return { now: tick + offset, offset }
 }
 
 export default function App() {
-  const [user, setUser] = useState<User | null | undefined>(undefined)
+  // A first-time visitor sees the first screen at once, also while a sleeping backend wakes up.
+  const [user, setUser] = useState<User | null | undefined>(() => (localStorage.getItem('sealday-signed-in') ? undefined : null))
   const [route, setRoute] = useState(() => parseRoute(window.location.hash))
   const clock = useServerClock()
 
@@ -53,9 +53,14 @@ export default function App() {
       window.scrollTo(0, 0)
     }
     window.addEventListener('hashchange', onHash)
-    backend().auth.getSession().then(({ data }) => setUser(data?.session?.user ?? null))
+    backend().auth.getSession().then(({ data }) => setUser((u) => u ?? data?.session?.user ?? null))
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
+
+  useEffect(() => {
+    if (user) localStorage.setItem('sealday-signed-in', '1')
+    else if (user === null) localStorage.removeItem('sealday-signed-in')
+  }, [user])
 
   const signOut = async () => { await backend().auth.signOut(); setUser(null); go('/') }
 
