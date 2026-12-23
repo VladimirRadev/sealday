@@ -1,7 +1,7 @@
 -- open letters through one function
 -- A date in a select policy hides a sealed letter, but it does not hide it well enough: Postgres may compare a text
--- column before it looks at the policy, so response times and estimated row counts could tell its author or its
--- recipient whether a guess about the words was right. So nobody may read the table any more. One function looks at
+-- column before it looks at the policy, so the response time could tell its author or its recipient
+-- whether a guess about the words was right. So nobody may read the table any more. One function looks at
 -- the clock and at the caller first, and only then at the letter.
 revoke select on public.letter_bodies from authenticated;
 drop policy "bodies_select_when_open" on public.letter_bodies;

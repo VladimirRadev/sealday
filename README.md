@@ -6,8 +6,8 @@ Once a year, on the birthday, a parent opens one page with five short questions,
 child answers out loud. The envelope closes. Nobody can listen again, not even the parents. On the morning of the
 eighteenth birthday all envelopes open, and she hears herself grow up.
 
-The lock is not a check in the app. It is a row level security policy in Postgres, on the database's own clock: until
-the day comes, the Data API answers `[]` to everybody, the parent who made the recording included.
+The lock is not a check in the app. It sits in the Postgres database that Amplify runs, and it looks at the database's own
+clock: until the day comes, the reply is `[]` for everybody, the parent who made the recording included.
 
 Built for the AWS **Amplify Your Ideas** competition, category **Personal Expression**, on **AWS Amplify Gen 3**
 (hosting, managed Postgres, sign-in and the Data API, all from one `amplify.jsonc`).
@@ -21,7 +21,7 @@ Built for the AWS **Amplify Your Ideas** competition, category **Personal Expres
 ## Try it in one minute, without an account
 
 1. Press **Close the envelope**. A made-up child, Mila, has just said that she wants to be a bus.
-2. Press **Try to listen**. The page sends a real request for a real row and shows the real reply: `[]`.
+2. Press **Try to listen**. The page sends a real request to the real database and shows the real reply: `[]`.
 3. Press **Go to the morning of 2 April 2041**. This page is acted out, and it says so: fifteen envelopes are open, and
    you read one question through all the years, from "A bus." to "First I drive the night bus for one summer."
 
@@ -50,7 +50,7 @@ eighteenth, and the same five questions, so that the answers can be heard side b
 
 - **One button.** It says *Record the answer*, *Stop*, *Next question* and at the end *Close the envelope*. It is the same
   element all the way, so it works with one thumb, or with the space bar alone.
-- **Up to 30 seconds an answer**, about 150 kB. The words can be written beside the sound. When the microphone is refused
+- **Up to 30 seconds an answer**, 150 to 180 kB. The words can be written beside the sound. When the microphone is refused
   or missing, the page says what to do and offers to write the answer down instead.
 - **No play button before the envelope closes.** The page shows a sound wave and warns when it heard almost nothing.
 - **One envelope for each year of age**, counted by the database. Missed years stay empty.
@@ -64,18 +64,22 @@ The schema is [`create_yearly_envelopes`](migrations/20261223212000_create_yearl
 
 - `children` holds a first name and the opening moment. `envelopes` holds the age and the moment of closing. `answers`
   holds the question, the words and the recording (`bytea`).
-- The select policy on `answers` lets a row out only when `opens_at <= now()` **and** the caller is the parent. `now()` is
-  the database clock, so changing the clock of a computer changes nothing.
-- There is no `update` grant on any of the three tables: a date cannot be moved, an envelope cannot be given to another
-  child, an answer cannot be changed.
-- The insert policy on `answers` asks for `sealed_at = now()`. That is true only inside the transaction that made the
-  envelope, so nothing can be slipped into a closed one.
-- `seal_envelope()` writes the envelope and its answers in one call, with the caller's own rights (security invoker).
-  The one security definer function counts the caller's own children, lives outside the `public` schema and is not
-  reachable through the Data API.
+- **Nobody has any right on `answers`**: no select, no filter, no count, no embedding, not even for the parent.
+- `seal_envelope()` is the only way in. It writes an envelope and its answers in one transaction, only for the caller's own
+  child and only before the date. Afterwards nothing can be added or changed, because no function does that.
+- `open_answers()` is the only way out. It first compares `opens_at` with `now()`, the database clock, and checks who is
+  asking. Only then does it look at the answers. Changing the clock of a computer changes nothing.
+- There is no `update` grant on any table, so a date cannot be moved. A parent can burn an envelope and make a new one in
+  the same year. The shelf shows the day on which each envelope was closed.
+- Both functions are security definer with `search_path = ''`. The letters work the same way, with `open_letter()`.
+
+**Why not simply a date in a row level security policy?** That was our first version, and our own review broke it. Postgres may
+compare a text column *before* it looks at the policy. The row stays hidden, but the response time says whether a guess
+about the words was right, and a patient parent could have recovered a sealed sentence letter by letter. Row level security
+still guards the shelves and the envelopes, where nothing secret is hidden from the people who may see the row.
 
 Amplify Gen 3 has no file storage of its own. A 30 second answer is small enough for a table, and there it sits behind the
-same lock as the words. The free plan holds 1 GB, which is more than 1,300 envelopes in which all five answers are 30 seconds long.
+same lock as the words. The free plan holds 1 GB, which is more than 1,000 envelopes in which all five answers are 30 seconds long.
 
 ### Measured
 
@@ -83,11 +87,12 @@ Every push runs these against the real Amplify backend, booted on the GitHub run
 
 | Check | Result |
 |---|---|
-| `scripts/check-envelopes.mjs`: a parent, a stranger and a signed-out client ask for recordings before and after the date, move dates, slip answers in, delete | **43/43** |
-| `scripts/check-lock-removed.sh`: takes one part of the lock away at a time and expects the checks above to fail | **3/3 noticed** |
-| `scripts/e2e.mjs`: real Chrome with a fake microphone; the birthday page is driven with the space bar only; a practice envelope opens after its minute and plays | **E2E_COUNT** |
-| `scripts/check-seal.mjs`: the letters | **20/20** |
-| Unit tests: ages, birthdays, leap days, sound encoding (`npm test`) | **19/19** |
+| `scripts/check-envelopes.mjs`: a parent, a stranger and a signed-out client ask for answers before and after the date, filter, count, move dates, slip answers in, delete | **46/46** |
+| `scripts/check-lock-removed.sh`: takes one part of the lock away, expects the checks above to fail, puts it back, takes the next one | **3/3 noticed** |
+| After all test users are deleted, only the five answers of the made-up example are left in the database | **yes** |
+| `scripts/e2e.mjs`: real Chrome with a fake microphone; the birthday page is driven with the space bar only, the network is cut while the envelope closes, a practice envelope opens after its minute and plays its five recordings | **20/20** |
+| `scripts/check-seal.mjs`: the letters | **21/21** |
+| Unit tests: ages, birthdays, leap days, sound encoding (`npm test`) | **22/22** |
 | `aws amplifygen3 local db lint` | no findings |
 
 ## What we keep about a child, and what can go wrong
@@ -96,10 +101,10 @@ Every push runs these against the real Amplify backend, booted on the GitHub run
   anybody with the data can work out the date of birth. **Not asked for:** surname, picture, place, school.
 - **Kept about the parent:** name, email and a password hash, by Amplify's sign-in.
 - The sound goes from the browser to the app's own database. No speech recognition, no AI and no other service hears it.
-- **The parent can delete** one envelope, one child, or everything, at any time, before and after the date. The app cannot
+- **The parent can delete** a closed envelope, a child with all envelopes, or everything, at any time. The app cannot
   delete the sign-in itself; the operator does that with `aws amplifygen3 backend user delete`.
 - **The lock binds the users of the app, not the owner of the database.** Whoever runs the backend can read the tables.
-  Encrypting the sound in the browser would close that gap, and would make a lost key a lost childhood; this version
+  Encrypting the sound in the browser would close that gap, but whoever loses the key would lose the recordings. This version
   does not do it.
 - **Nobody can promise a free app until 2041.** The free plan lists no point-in-time recovery, and a backend that nobody uses for 7
   days is paused (the data stays) until its owner resumes it. A family that relies on this for fifteen years should run

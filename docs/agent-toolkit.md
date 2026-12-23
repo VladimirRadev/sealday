@@ -26,7 +26,8 @@ The coding agent (Claude Code) loaded the skill at the start of the build and fo
 
 | Question | Skill reference | What it decided in this repo |
 |---|---|---|
-| Where can a recording live? | `backend-available.md` ("File storage: not available"), `integration-aws.md` (S3 needs a bucket and server code) | A `bytea` column behind the same row level security as the words |
+| Where can a recording live? | `backend-available.md` ("File storage: not available"), `integration-aws.md` (S3 needs a bucket and server code) | A `bytea` column behind the same lock as the words |
 | How large may a request be? | `backend-auth-data-api.md` (10 MiB on `/rest`), `firewall.md` (large bodies are only counted) | Up to five recordings of 600 kB in one call, sent as hex text |
-| How can a policy limit rows for one account? | `backend-auth-policies.md` (a policy that reads its own table fails with `42P17`) | A security definer function in a `private` schema that the Data API does not serve |
+| How can the number of rows for one account be limited? | `backend-auth-policies.md` (a policy that reads its own table fails with `42P17`) | A trigger in a `private` schema that the Data API does not serve |
+| When is a security definer function right? | `backend-auth-grants-rls.md` (check `auth.uid()` in its body, `search_path = ''`, return only what the caller may see) | For the lock itself: a date in a select policy leaks through response times, so nobody may touch the table and one function opens it |
 | How long does the free plan keep data? | `backend-environments.md` (paused after 7 unused days) | Said openly in the README |

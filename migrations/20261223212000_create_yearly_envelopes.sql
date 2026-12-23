@@ -99,7 +99,7 @@ create table public.answers (
 );
 -- Row level security is on, and there is no policy and no grant: nobody can read, filter or count this table.
 -- A date in a select policy would not be enough. Postgres may compare a text or bytea column before it looks at the
--- policy, and then response times and estimated row counts tell whether a guess about a sealed answer was right.
+-- policy, and then the response time tells whether a guess about a sealed answer was right.
 alter table public.answers enable row level security;
 
 -- The way in. Closes an envelope in one transaction: all of its answers, or nothing. Nothing can be added later.

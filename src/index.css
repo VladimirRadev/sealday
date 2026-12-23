@@ -23,6 +23,7 @@
   color: var(--ink);
   background: var(--paper);
   line-height: 1.5;
+  font-variant-numeric: lining-nums;
 }
 * { box-sizing: border-box; }
 body { margin: 0; min-height: 100vh; background: radial-gradient(circle at 20% 0%, #fbf6ec, var(--paper) 60%); }
@@ -94,7 +95,7 @@ legend { padding: 0 0.4em; color: var(--muted); }
 .seal-plum { background: radial-gradient(circle at 35% 30%, #9a5a92, var(--plum) 60%, #3f1739); }
 .address { position: absolute; left: 6%; right: 6%; bottom: 6%; display: flex; flex-direction: column; font-size: 0.85rem; line-height: 1.3; }
 .address strong { font-size: 1.05rem; }
-.countdown { font-variant-numeric: tabular-nums; color: var(--muted); }
+.countdown { font-variant-numeric: lining-nums tabular-nums; color: var(--muted); }
 
 /* Shelf */
 .section { margin-top: 2rem; color: var(--muted); font-weight: 500; }
@@ -118,7 +119,7 @@ fieldset .row, fieldset > label { margin-top: 0.8rem; }
 /* Letter */
 .letter-page { max-width: 680px; margin: 0 auto; display: grid; gap: 1.2rem; }
 .letter-page .envelope { max-width: 420px; margin: 0 auto; }
-.big-countdown { font-size: clamp(2rem, 7vw, 3.4rem); font-variant-numeric: tabular-nums; margin: 0.2em 0; font-weight: 600; }
+.big-countdown { font-size: clamp(2rem, 7vw, 3.4rem); font-variant-numeric: lining-nums tabular-nums; margin: 0.2em 0; font-weight: 600; }
 .paper { background: #fffdf7; border: 1px solid var(--line); border-radius: 4px; padding: 1.95rem 2.2rem; font-size: 1.12rem; line-height: 1.95rem;
   box-shadow: 0 20px 40px -30px #5a3e1d; background-image: repeating-linear-gradient(transparent 0 calc(1.95rem - 1px), #e9dcc6 calc(1.95rem - 1px) 1.95rem);
   animation: unfold 0.9s ease both; }
@@ -204,7 +205,7 @@ fieldset .row, fieldset > label { margin-top: 0.8rem; }
 .answers { list-style: none; margin: 0.8rem 0 2rem; padding: 0; }
 .answers li { display: grid; grid-template-columns: 3.2rem auto minmax(7rem, 15rem) 1fr; gap: 1rem; align-items: center; padding: 0.55rem 0; border-bottom: 1px solid var(--line);
   animation: unfold 0.5s ease both; animation-delay: calc(var(--i) * 90ms); }
-.answers .when { font-size: 1.5rem; font-weight: 600; color: var(--crimson); font-variant-numeric: tabular-nums; grid-column: 1; }
+.answers .when { font-size: 1.5rem; font-weight: 600; color: var(--crimson); font-variant-numeric: lining-nums tabular-nums; grid-column: 1; }
 .answers .asked { grid-column: 1 / -1; color: var(--muted); }
 .answers .play { grid-column: 2; width: 2.75rem; height: 2.75rem; border-radius: 50%; border: 1.5px solid var(--ink); background: none; cursor: pointer; display: grid; place-items: center; }
 .answers .play svg { width: 1.2rem; fill: var(--ink); }

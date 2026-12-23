@@ -60,17 +60,19 @@ check('BEFORE: the same for the shelf that opens in 15 years', empty(await ask(p
 check('BEFORE: another user gets nothing', empty(await ask(stranger, quick)))
 check('BEFORE: signed out gets nothing', empty(await ask(anon, quick)))
 // Row level security alone would not be enough: Postgres may compare a text column before it looks at the policy, and
-// then the response time and the estimated row count say whether a guess was right. So nobody may touch the table at all.
+// then the response time says whether a guess was right. So nobody may touch the table at all. (The Data API refuses
+// estimated counts by itself, with COUNT_NOT_SUPPORTED.)
 for (const [who, backend] of [['the parent', parent], ['another user', stranger], ['signed out', anon]]) {
   const answersTable = () => backend.from('answers')
   const tries = [
     await answersTable().select('words'),
     await answersTable().select('envelope_id').gt('words', 'A'),
+    await answersTable().select('envelope_id', { count: 'exact', head: true }).eq('question_no', 1),
     await answersTable().select('envelope_id', { count: 'planned' }).eq('words', 'A bus.'),
     await backend.from('envelopes').select('id, answers(question_no)'),
     await backend.from('envelopes').select('id, answers!inner(question_no)').gte('answers.words', 'A'),
   ]
-  check(`the table of answers is closed to ${who}, also for filters, counts and embedding`, tries.every(noRight), tries.map((t) => t.error?.code ?? 'answered').join(' '))
+  check(`the table of answers is closed to ${who}, also for filters, counts and embedding`, tries.every((t) => noRight(t) || t.error?.code === 'COUNT_NOT_SUPPORTED'), tries.map((t) => t.error?.code ?? 'answered').join(' '))
 }
 
 // 2. The date and the contents cannot be changed.

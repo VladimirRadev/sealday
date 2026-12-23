@@ -131,7 +131,7 @@ check('after its minute the envelope opens by itself, with all five recordings',
 await sleep(600); await shot('8-opened')
 await js('document.querySelector(".answers .play").click()'); await sleep(1200)
 const heard = await js('const a = document.querySelector("audio"); const sound = await (await fetch(a.src)).blob(); return { at: a.currentTime, error: a.error?.message ?? null, type: sound.type, bytes: sound.size, wave: document.querySelectorAll(".answers .wave line").length }')
-check('the recording plays, and its wave is drawn from the sound', heard.at > 0.5 && !heard.error && heard.wave === 48, JSON.stringify(heard))
+check('the recording plays, and its wave is drawn from the sound', heard.at > 0.5 && !heard.error && heard.wave === 5 * 48, JSON.stringify(heard))
 
 // 5. When the microphone is refused, and the letters that were there before.
 await send('Browser.setPermission', { permission: { name: 'microphone' }, setting: 'denied', origin: site })
