@@ -16,12 +16,22 @@ alter table public.children enable row level security;
 
 create policy "children_select_own_or_example" on public.children for select to anon, authenticated
   using (parent_id is null or (select auth.uid()) = parent_id);
+-- A policy cannot count rows of its own table (42P17), so this function does it. It lives outside
+-- public, where the Data API does not serve it, and counts only the caller's own rows.
+create schema private;
+create function private.my_children() returns bigint
+language sql stable security definer set search_path = ''
+as $$ select count(*) from public.children where parent_id = (select auth.uid()) $$;
+revoke execute on function private.my_children() from public;
+grant usage on schema private to authenticated;
+grant execute on function private.my_children() to authenticated;
+
 -- 18 years ahead at most, and 12 rows for one account: a shelf for a family, not free storage.
 create policy "children_insert_own" on public.children for insert to authenticated
   with check (
     (select auth.uid()) = parent_id
     and opens_at > now() and opens_at < now() + interval '18 years 2 days'
-    and (select count(*) from public.children c where c.parent_id = (select auth.uid())) < 12
+    and (select private.my_children()) < 12
   );
 create policy "children_delete_own" on public.children for delete to authenticated
   using ((select auth.uid()) = parent_id);

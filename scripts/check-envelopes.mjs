@@ -30,6 +30,7 @@ const empty = (r) => !r.error && r.data.length === 0
 const refused = (r) => !!r.error
 const addChild = async (backend, name, opens_at) => {
   const r = await backend.from('children').insert({ name, opens_at }).select()
+  if (r.error) console.log(`could not add ${name}: ${r.error.code} ${r.error.message}`)
   return r.data?.[0]?.id ?? null
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { birthdayOpenAt, formatCountdown, presetOpenAt } from './time'
+import { ageAt, birthday, birthdayOpenAt, formatCountdown, presetOpenAt } from './time'
 
 const DAY = 86_400_000
 
@@ -58,5 +58,33 @@ describe('birthdayOpenAt', () => {
     expect(birthdayOpenAt('not a date', 18, now)).toBeNull()
     expect(birthdayOpenAt('2023-04-02', 0, now)).toBeNull()
     expect(birthdayOpenAt('2023-04-02', 151, now)).toBeNull()
+  })
+})
+
+describe('ageAt', () => {
+  // 07:00 UTC on the 18th birthday of somebody born on 2 April 2023.
+  const opens = '2041-04-02T07:00:00Z'
+  it('counts full years, and the birthday itself already counts, from midnight', () => {
+    expect(ageAt(opens, Date.UTC(2026, 3, 1, 23, 59))).toBe(2)
+    expect(ageAt(opens, Date.UTC(2026, 3, 2, 0, 0))).toBe(3)
+    expect(ageAt(opens, Date.UTC(2027, 3, 1, 12))).toBe(3)
+    expect(ageAt(opens, Date.UTC(2041, 3, 1, 12))).toBe(17)
+    expect(ageAt(opens, Date.UTC(2041, 3, 2, 6))).toBe(18)
+  })
+  it('is zero in the first year', () => {
+    expect(ageAt(opens, Date.UTC(2023, 3, 2, 1))).toBe(0)
+  })
+  it('agrees with the opening moment that the birthday form works out', () => {
+    const now = new Date('2026-12-23T12:00:00Z')
+    expect(ageAt(birthdayOpenAt('2023-12-23', 18, now)!.toISOString(), now.getTime())).toBe(3)
+    expect(ageAt(birthdayOpenAt('2023-12-25', 18, now)!.toISOString(), now.getTime())).toBe(2)
+    expect(ageAt(birthdayOpenAt('2024-02-29', 18, now)!.toISOString(), now.getTime())).toBe(2)
+  })
+})
+
+describe('birthday', () => {
+  it('gives the day a child reaches an age', () => {
+    expect(birthday('2041-04-02T07:00:00Z', 4).toISOString()).toBe('2027-04-02T07:00:00.000Z')
+    expect(birthday('2041-04-02T07:00:00Z', 18).toISOString()).toBe('2041-04-02T07:00:00.000Z')
   })
 })

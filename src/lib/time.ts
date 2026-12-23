@@ -61,3 +61,19 @@ export function birthdayOpenAt(birthdate: string, age: number, serverNow: Date):
   const open = new Date(y + age, mo - 1, d, 7)
   return open > serverNow ? open : null
 }
+
+/** The day a child turns `age`, from the opening moment on the 18th birthday. */
+export function birthday(opensAt: string, age: number): Date {
+  return new Date(addYears(new Date(opensAt).getTime(), age - 18))
+}
+
+/** Age in full years at `now`, counted like age_at() in the database: from midnight, 7 hours before the opening. */
+export function ageAt(opensAt: string, now: number): number {
+  const born = addYears(new Date(opensAt).getTime() - 7 * HOUR, -18)
+  let age = 0
+  while (addYears(born, age + 1) <= now) age++
+  return age
+}
+
+/** "2 April 2041", in the reader's own time zone. */
+export const formatDay = (d: Date) => `${d.getDate()} ${d.toLocaleString('en', { month: 'long' })} ${d.getFullYear()}`
