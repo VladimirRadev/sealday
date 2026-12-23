@@ -1,16 +1,21 @@
 import { useCallback, useEffect, useState } from 'react'
-import { backend, explain, SEAL_COLORS, type Letter, type SealColor } from './lib/backend'
+import { backend, explain, SEAL_COLORS, type Child, type Letter, type SealColor } from './lib/backend'
+import { Birthday } from './Birthday'
+import { Children } from './Children'
+import { Example, First } from './First'
+import { leave } from './lib/leave'
 import { birthdayOpenAt, formatCountdown, PRESETS, presetOpenAt, type Preset } from './lib/time'
 
 type User = { id: string; name?: string | null; email?: string | null }
-type Route = { page: 'shelf' } | { page: 'write' } | { page: 'letter'; id: string } | { page: 'claim'; token: string }
+type Route = { page: 'home' | 'example' | 'start' | 'practice' | 'letters' | 'write' }
+  | { page: 'ask' | 'letter'; id: string } | { page: 'claim'; token: string }
 
 function parseRoute(hash: string): Route {
   const [, page, arg] = hash.replace(/^#/, '').split('/')
-  if (page === 'write') return { page: 'write' }
-  if (page === 'letter' && arg) return { page: 'letter', id: arg }
+  if (page === 'example' || page === 'start' || page === 'practice' || page === 'letters' || page === 'write') return { page }
+  if ((page === 'ask' || page === 'letter') && arg) return { page, id: arg }
   if (page === 'claim' && arg) return { page: 'claim', token: arg }
-  return { page: 'shelf' }
+  return { page: 'home' }
 }
 const go = (path: string) => { window.location.hash = path }
 
@@ -38,7 +43,15 @@ export default function App() {
   const clock = useServerClock()
 
   useEffect(() => {
-    const onHash = () => setRoute(parseRoute(window.location.hash))
+    let here = window.location.hash
+    const onHash = () => {
+      if (leave.guarded && !confirm('Leave this page? The answers are not in an envelope yet, and they will be lost.')) {
+        return history.pushState(null, '', here || '#/')
+      }
+      here = window.location.hash
+      setRoute(parseRoute(here))
+      window.scrollTo(0, 0)
+    }
     window.addEventListener('hashchange', onHash)
     backend().auth.getSession().then(({ data }) => setUser(data?.session?.user ?? null))
     return () => window.removeEventListener('hashchange', onHash)
@@ -50,29 +63,51 @@ export default function App() {
     <div className="app">
       <header className="topbar">
         <a className="brand" href="#/"><span className="brand-seal" aria-hidden>S</span> Sealday</a>
-        {user && (
-          <nav>
-            <a href="#/write" className="btn btn-small">Write a letter</a>
-            <button className="link" onClick={signOut}>Sign out</button>
-          </nav>
-        )}
+        <nav>
+          <a href="#/letters">Letters</a>
+          {user ? <button className="link" onClick={signOut}>Sign out</button> : <a href="#/start">Sign in</a>}
+        </nav>
       </header>
       <main>
-        {user === undefined ? <p className="muted center">Checking sign-in…</p>
+        {route.page === 'example' ? <Example />
+          : user === undefined ? <p className="muted center">Checking sign-in…</p>
           : route.page === 'claim' ? <Claim token={route.token} user={user} onSignedIn={setUser} now={clock.now} />
-          : !user ? <Landing onSignedIn={setUser} now={clock.now} />
+          : !user ? (route.page === 'home' ? <First now={clock.now} />
+            : route.page === 'letters' || route.page === 'write' || route.page === 'letter' ? <LettersIntro onSignedIn={setUser} now={clock.now} />
+            : <section className="start"><AuthForm onSignedIn={setUser} title="Make a shelf for your child" /></section>)
+          : route.page === 'practice' ? <Birthday key="practice" now={clock.now} />
+          : route.page === 'ask' ? <Ask key={route.id} id={route.id} now={clock.now} />
+          : route.page === 'letters' ? <Shelf user={user} now={clock.now} />
           : route.page === 'write' ? <Write now={clock.now} />
           : route.page === 'letter' ? <LetterPage key={route.id} id={route.id} user={user} now={clock.now} offset={clock.offset} />
-          : <Shelf user={user} now={clock.now} />}
+          : <Children now={clock.now} />}
       </main>
       <footer className="footer">
-        The lock lives in the database: row level security on Amplify Gen 3 keeps every letter sealed until its day.
+        The lock lives in the database: row level security on Amplify Gen 3 keeps every envelope closed until its day.
       </footer>
+      {/* The uneven edge of a crayon, for the handwriting and the sound waves. */}
+      <svg width="0" height="0" aria-hidden><filter id="crayon"><feTurbulence type="fractalNoise" baseFrequency="0.09" numOctaves="2" /><feDisplacementMap in="SourceGraphic" scale="3.5" /></filter></svg>
     </div>
   )
 }
 
-function Landing({ onSignedIn, now }: { onSignedIn: (u: User) => void; now: number }) {
+/** Finds the child of a birthday page. */
+function Ask({ id, now }: { id: string; now: number }) {
+  const [child, setChild] = useState<Child | null | undefined>(undefined)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    backend().from('children').select('*').eq('id', id).maybeSingle().then(({ data, error }) => {
+      if (error) setError(explain(error)); else setChild(data)
+    })
+  }, [id])
+  if (error) return <p className="error center" role="alert">{error}</p>
+  if (child === undefined) return <p className="muted center">One moment…</p>
+  if (child === null) return <div className="card empty"><p>This shelf does not exist or is not yours to see.</p><a href="#/">Back to your shelf</a></div>
+  return <Birthday child={child} now={now} />
+}
+
+/** The letters that Sealday began with: what they are, and the way in. */
+function LettersIntro({ onSignedIn, now }: { onSignedIn: (u: User) => void; now: number }) {
   return (
     <section className="landing">
       <div className="hero">
@@ -174,9 +209,8 @@ function Shelf({ user, now }: { user: User; now: number }) {
   return (
     <section>
       <h1>Your letters</h1>
-      {letters.length === 0 && (
-        <div className="card empty"><p>No letters yet.</p><a className="btn" href="#/write">Write your first letter</a></div>
-      )}
+      <p>A letter in your own words, with a date of its own. <a className="btn btn-small" href="#/write">Write a letter</a></p>
+      {letters.length === 0 && <p className="muted">No letters yet.</p>}
       <LetterGrid title={`Sealed (${sealed.length})`} letters={sealed} user={user} now={now} />
       <LetterGrid title={`Opened (${opened.length})`} letters={opened} user={user} now={now} />
     </section>
@@ -331,7 +365,7 @@ function LetterPage({ id, user, now, offset }: { id: string; user: User; now: nu
 
   if (error) return <p className="error center">{error}</p>
   if (letter === undefined) return <p className="muted center">Fetching the letter…</p>
-  if (letter === null) return <div className="card empty"><p>This letter does not exist or is not yours to see.</p><a href="#/">Back to your letters</a></div>
+  if (letter === null) return <div className="card empty"><p>This letter does not exist or is not yours to see.</p><a href="#/letters">Back to your letters</a></div>
 
   const mine = letter.author_id === user.id
   const claimUrl = `${window.location.origin}${window.location.pathname}#/claim/${letter.claim_token}`
@@ -342,12 +376,12 @@ function LetterPage({ id, user, now, offset }: { id: string; user: User; now: nu
   const burn = async () => {
     if (!confirm('Burn this letter? It is deleted for good, for you and the recipient.')) return
     const { error } = await backend().from('letters').delete().eq('id', letter.id)
-    if (error) setError(explain(error)); else go('/')
+    if (error) setError(explain(error)); else go('/letters')
   }
 
   return (
     <section className="letter-page">
-      <a href="#/" className="link">← Your letters</a>
+      <a href="#/letters" className="link">← Your letters</a>
       <Envelope from={mine ? 'you' : letter.author_name} initial={letter.author_name} to={letter.recipient_label} color={letter.seal_color} open={body !== null} />
       <h1 className="center">{letter.title}</h1>
       {body !== null ? (

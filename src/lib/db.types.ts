@@ -11,6 +11,91 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      answers: {
+        Row: {
+          audio: string | null
+          audio_type: string | null
+          envelope_id: string
+          question: string
+          question_no: number
+          words: string | null
+        }
+        Insert: {
+          audio?: string | null
+          audio_type?: string | null
+          envelope_id: string
+          question: string
+          question_no: number
+          words?: string | null
+        }
+        Update: {
+          audio?: string | null
+          audio_type?: string | null
+          envelope_id?: string
+          question?: string
+          question_no?: number
+          words?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "answers_envelope_id_fkey"
+            columns: ["envelope_id"]
+            isOneToOne: false
+            referencedRelation: "envelopes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      children: {
+        Row: {
+          id: string
+          name: string
+          opens_at: string
+          parent_id: string | null
+        }
+        Insert: {
+          id?: string
+          name: string
+          opens_at: string
+          parent_id?: string | null
+        }
+        Update: {
+          id?: string
+          name?: string
+          opens_at?: string
+          parent_id?: string | null
+        }
+        Relationships: []
+      }
+      envelopes: {
+        Row: {
+          age: number
+          child_id: string
+          id: string
+          sealed_at: string
+        }
+        Insert: {
+          age: number
+          child_id: string
+          id?: string
+          sealed_at?: string
+        }
+        Update: {
+          age?: number
+          child_id?: string
+          id?: string
+          sealed_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "envelopes_child_id_fkey"
+            columns: ["child_id"]
+            isOneToOne: false
+            referencedRelation: "children"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       letter_bodies: {
         Row: {
           body: string
@@ -78,6 +163,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      age_at: { Args: { p_at?: string; p_opens_at: string }; Returns: number }
       claim_letter: { Args: { p_token: string }; Returns: string }
       peek_letter: {
         Args: { p_token: string }
@@ -88,6 +174,10 @@ export type Database = {
           recipient_label: string
           seal_color: string
         }[]
+      }
+      seal_envelope: {
+        Args: { p_answers: Json; p_child_id: string }
+        Returns: string
       }
       seal_letter: {
         Args: {

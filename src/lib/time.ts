@@ -77,3 +77,8 @@ export function ageAt(opensAt: string, now: number): number {
 
 /** "2 April 2041", in the reader's own time zone. */
 export const formatDay = (d: Date) => `${d.getDate()} ${d.toLocaleString('en', { month: 'long' })} ${d.getFullYear()}`
+
+const NUMBERS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve',
+  'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen']
+/** "three", as it is said out loud. */
+export const inWords = (age: number) => NUMBERS[age] ?? String(age)

@@ -51,11 +51,13 @@ jobs:
           curl -fs http://localhost:3001/health
           aws amplifygen3 local db lint
       - run: npm run check:seal
-      - name: Probe account deletion
+      - name: The whole idea in a real browser with a fake microphone
+        if: always()
         run: |
-          U=http://localhost:3001; H='apikey: hpk_v1.local'; J='content-type: application/json'
-          curl -s -o /dev/null -c /tmp/jar -X POST $U/auth/sign-up/email -H "$H" -H "$J" -d '{"email":"probe@example.com","password":"probe-probe-1","name":"p"}'
-          curl -s -i -b /tmp/jar -X POST $U/auth/delete-user -H "$H" -H "$J" -H 'origin: http://localhost:3001' -d '{"password":"probe-probe-1"}' | sed 's/^/PROBE /'
+          google-chrome --headless=new --mute-audio --remote-debugging-port=9222 --use-fake-device-for-media-stream \
+            --user-data-dir=/tmp/e2e-chrome about:blank > /tmp/chrome.log 2>&1 &
+          for i in $(seq 1 30); do curl -fs http://127.0.0.1:9222/json/version > /dev/null && break; sleep 1; done
+          node scripts/e2e.mjs http://localhost:5173 /tmp/screens
       - name: The typed client matches the schema
         if: always()
         run: |
@@ -68,7 +70,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: rls
-          path: /tmp/db.types.ts
+          path: |
+            /tmp/db.types.ts
+            /tmp/screens
           if-no-files-found: ignore
       - if: failure()
         run: cat /tmp/local-run.log
