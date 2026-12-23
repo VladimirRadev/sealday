@@ -70,7 +70,7 @@ The schema is [`create_yearly_envelopes`](migrations/20261223212000_create_yearl
 - `open_answers()` is the only way out. It first compares `opens_at` with `now()`, the database clock, and checks who is
   asking. Only then does it look at the answers. Changing the clock of a computer changes nothing.
 - There is no `update` grant on any table, so a date cannot be moved. A parent can burn an envelope and make a new one in
-  the same year. The shelf shows the day on which each envelope was closed.
+  the same year. Before the opening date the shelf names the day on which an envelope was closed when you press it.
 - Both functions are security definer with `search_path = ''`. The letters work the same way, with `open_letter()`.
 
 **Why not simply a date in a row level security policy?** That was our first version, and our own review broke it. Postgres may
@@ -90,8 +90,8 @@ Every push runs these against the real Amplify backend, booted on the GitHub run
 | `scripts/check-envelopes.mjs`: a parent, a stranger and a signed-out client ask for answers before and after the date, filter, count, move dates, slip answers in, delete | **46/46** |
 | `scripts/check-lock-removed.sh`: takes one part of the lock away, expects the checks above to fail, puts it back, takes the next one | **3/3 noticed** |
 | After all test users are deleted, only the five answers of the made-up example are left in the database | **yes** |
-| `scripts/e2e.mjs`: real Chrome with a fake microphone; the birthday page is driven with the space bar only, the network is cut while the envelope closes, a practice envelope opens after its minute and plays its five recordings | **20/20** |
-| `scripts/check-seal.mjs`: the letters | **21/21** |
+| `scripts/e2e.mjs`: real Chrome with a fake microphone; the birthday page is driven with the space bar only, the network is cut while the envelope closes, a practice envelope opens after its minute and plays its five recordings | **22/22** |
+| `scripts/check-seal.mjs`: the letters | **22/22** |
 | Unit tests: ages, birthdays, leap days, sound encoding (`npm test`) | **22/22** |
 | `aws amplifygen3 local db lint` | no findings |
 

@@ -67,7 +67,7 @@ for (const [who, backend] of [['the parent', parent], ['another user', stranger]
   const tries = [
     await answersTable().select('words'),
     await answersTable().select('envelope_id').gt('words', 'A'),
-    await answersTable().select('envelope_id', { count: 'exact', head: true }).eq('question_no', 1),
+    await answersTable().select('envelope_id', { count: 'exact' }).eq('question_no', 1),
     await answersTable().select('envelope_id', { count: 'planned' }).eq('words', 'A bus.'),
     await backend.from('envelopes').select('id, answers(question_no)'),
     await backend.from('envelopes').select('id, answers!inner(question_no)').gte('answers.words', 'A'),

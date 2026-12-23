@@ -46,6 +46,9 @@ try {
   check('a 120-character sign-up name is cut to 80 on the envelope', longEnv.data?.[0]?.author_name.length === 80, long.error?.message)
   await c.from('letters').delete().eq('id', long.data)
 
+  const bare = await a.from('letters').insert({ title: 'x', open_at: openAt })
+  check('a letter without words cannot be made', bare.error?.code === '42501', bare.error?.code)
+
   const forge = await a.from('letters').insert({ title: 'x', open_at: openAt, author_name: 'Someone else' })
   check('author_name cannot be forged by the client', !!forge.error, forge.error?.code)
 

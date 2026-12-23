@@ -39,5 +39,5 @@ export function drawnPeaks(words: string): number[] {
       const top = 0.55 + noise() * 0.45
       return [0.35, 0.8, 1, 0.7, 0.3].map((h) => h * top * (0.8 + noise() * 0.2))
     }).flat(), 0.06, 0.04]
-  })
+  }).slice(0, 48) // as wide as a recorded one
 }

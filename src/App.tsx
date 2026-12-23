@@ -36,9 +36,13 @@ function useServerClock() {
   return { now: tick + offset, offset }
 }
 
+function wasSignedIn() {
+  try { return !!localStorage.getItem('sealday-signed-in') } catch { return false }
+}
+
 export default function App() {
   // A first-time visitor sees the first screen at once, also while a sleeping backend wakes up.
-  const [user, setUser] = useState<User | null | undefined>(() => (localStorage.getItem('sealday-signed-in') ? undefined : null))
+  const [user, setUser] = useState<User | null | undefined>(() => (wasSignedIn() ? undefined : null))
   const [route, setRoute] = useState(() => parseRoute(window.location.hash))
   const clock = useServerClock()
 
@@ -56,8 +60,10 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    if (user) localStorage.setItem('sealday-signed-in', '1')
-    else if (user === null) localStorage.removeItem('sealday-signed-in')
+    try {
+      if (user) localStorage.setItem('sealday-signed-in', '1')
+      else if (user === null) localStorage.removeItem('sealday-signed-in')
+    } catch { /* storage is blocked: then the first screen shows for a moment before the shelf */ }
   }, [user])
 
   const signOut = async () => { if (!mayLeave()) return; await backend().auth.signOut(); setUser(null); go('/') }

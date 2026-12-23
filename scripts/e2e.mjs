@@ -142,7 +142,35 @@ await shot('9-refused-microphone')
 await goTo('/letters')
 check('the letters still work', await until('Open me in a minute'))
 
-// 6. The parent can take everything back.
+// 6. The same birthday in two windows: the second one is refused, and it must not say that its answers are sealed.
+await js('window.confirm = () => true')
+await goTo('/'); await press('Add another child'); await sleep(300)
+await fill(0, 'Nina'); await fill(1, `${today.getFullYear() - 6}-01-15`)
+await js('document.querySelector("form input[type=checkbox]").click()'); await sleep(200)
+await press('Make the shelf'); await until('Ask Nina'); await press('Ask Nina'); await until('What do you want to be?')
+const second = await js(`
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+  const other = document.createElement('iframe'); other.src = location.href; document.body.append(other); await sleep(4000)
+  const button = (doc, label) => [...doc.querySelectorAll('.birthday button')].find((x) => x.textContent.includes(label))
+  const answer = async (doc, words) => {
+    for (let i = 0; i < 4; i++) { button(doc, 'Skip').click(); await sleep(200) }
+    button(doc, 'Write the answer down').click(); await sleep(200)
+    const el = doc.querySelector('textarea')
+    Object.getOwnPropertyDescriptor(doc.defaultView.HTMLTextAreaElement.prototype, 'value').set.call(el, words)
+    el.dispatchEvent(new doc.defaultView.Event('input', { bubbles: true })); await sleep(200)
+  }
+  await answer(document, 'from the first window'); await answer(other.contentDocument, 'from the second window')
+  button(other.contentDocument, 'Close the envelope').click(); await sleep(4000)
+  const closed = other.contentDocument.querySelector('h1').textContent
+  other.remove()
+  button(document, 'Close the envelope').click(); await sleep(3000)
+  return { closed, page: document.querySelector('main').innerText }`)
+check('two windows on one birthday: the refused one keeps its answers', second.closed.startsWith('Closed.') && second.page.includes('Your answers are still on this page') && !second.page.includes('Closed.'), second.closed)
+await goTo('/'); await until('Nina, six years old')
+const nina = await js('return [...document.querySelectorAll(".shelf")].find((x) => x.innerText.includes("Nina")).innerText')
+check('a year that is closed has no button to ask again', nina.includes('The envelope of this year is closed') && !nina.includes('Ask Nina'))
+
+// 7. The parent can take everything back.
 await goTo('/'); await until('Delete everything')
 await js('window.confirm = () => true')
 await press('Delete everything')

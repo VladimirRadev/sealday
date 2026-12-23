@@ -23,12 +23,15 @@ export function Birthday({ child, now }: { child?: Child; now: number }) {
   const [recorder, setRecorder] = useState<MediaRecorder | null>(null)
   const [levels, setLevels] = useState<number[]>([])
   const [busy, setBusy] = useState(false)
+  const [prompting, setPrompting] = useState(false)
   const [typing, setTyping] = useState(false)
   const [problem, setProblem] = useState('')
   const [closed, setClosed] = useState<{ childId: string; opensAt: string } | null>(null)
   const [asked, setAsked] = useState(false)
   const stoppedAt = useRef(0)
   const gone = useRef(false)
+  const request = useRef(0)
+  const firstTry = useRef(0)
   const mic = useRef<{ stream: MediaStream; context: AudioContext; analyser: AnalyserNode } | null>(null)
 
   const draft = drafts[step]
@@ -62,11 +65,13 @@ export function Birthday({ child, now }: { child?: Child; now: number }) {
       setTyping(true)
       return setProblem('This browser cannot record sound. Write the answer down instead.')
     }
-    setBusy(true)
+    const mine = ++request.current
+    setBusy(true); setPrompting(true)
     try {
       if (!mic.current) {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1 } })
-        if (gone.current) return stream.getTracks().forEach((t) => t.stop()) // the page was left while the browser asked
+        // The page was left, or the answer is being written, while the browser asked for the microphone.
+        if (gone.current || mine !== request.current) return stream.getTracks().forEach((t) => t.stop())
         const context = new AudioContext()
         void context.resume() // Safari can start it suspended, and then every recording would look silent
         const analyser = context.createAnalyser()
@@ -103,17 +108,21 @@ export function Birthday({ child, now }: { child?: Child; now: number }) {
       made.start()
       setRecorder(made)
     } catch (e) {
+      if (mine !== request.current) return
       setTyping(true)
       const name = e instanceof DOMException ? e.name : ''
       setProblem(name === 'NotAllowedError'
         ? 'The browser did not let us use the microphone. Allow it in the settings next to the web address, then press the button again. Or write the answer down.'
         : name === 'NotFoundError' ? 'No microphone was found. Connect one and press the button again, or write the answer down.'
         : 'The microphone did not start. Close other programs that use it and press the button again, or write the answer down.')
-    } finally { setBusy(false) }
+    } finally {
+      if (mine === request.current) { setBusy(false); setPrompting(false) }
+    }
   }
 
   const close = async () => {
     setBusy(true); setProblem('')
+    firstTry.current ||= now
     let made: string | null = null
     try {
       const answers = []
@@ -135,8 +144,9 @@ export function Birthday({ child, now }: { child?: Child; now: number }) {
       const sealed = await backend().rpc('seal_envelope', { p_child_id: target.id, p_answers: answers })
       let done = !!sealed.data
       if (!done) { // the reply can get lost after the envelope was closed: look before saying that it failed
-        const { data } = await backend().from('envelopes').select('age').eq('child_id', target.id)
-        done = !!data?.some((e) => !child || e.age === age)
+        const { data } = await backend().from('envelopes').select('age, sealed_at').eq('child_id', target.id)
+        // An older envelope of this year was closed somewhere else, and these answers are not in it.
+        done = !!data?.some((e) => e.age === (age ?? e.age) && new Date(e.sealed_at).getTime() > firstTry.current - 2000)
       }
       if (!done) {
         if (made) await backend().from('children').delete().eq('id', made)
@@ -193,6 +203,10 @@ export function Birthday({ child, now }: { child?: Child; now: number }) {
             {asked && left > 0 && <Refusal childId={closed.childId} opensAt={closed.opensAt} />}
             <p><a href="#/">{left > 0 ? 'Go to the shelf' : 'Open it on the shelf'}</a></p>
           </>
+        ) : prompting ? (
+          <p className="others">
+            <button className="link" onClick={() => { request.current++; setBusy(false); setPrompting(false); setTyping(true) }}>Write the answer down</button>
+          </p>
         ) : !recorder && !busy && (
           <>
             {(typing || draft.sound || draft.words) && (

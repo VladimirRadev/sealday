@@ -13,6 +13,8 @@ without() { # $1: what is taken away, $2: the SQL, $3: the check that has to fai
   else echo "MISSED   $1"; cat "$log"; failed=1; fi
   [ -z "$4" ] || sql "$4"
 }
+# A check that is red already proves nothing when it fails, so everything has to be green first.
+sh scripts/check-seal.sh scripts/check-envelopes.mjs > /dev/null 2>&1 || { echo "MISSED   the checks fail with the lock in place"; exit 1; }
 without 'a date that cannot be moved' \
   "grant update (opens_at) on public.children to authenticated; create policy move_date on public.children for update to authenticated using ((select auth.uid()) = parent_id) with check ((select auth.uid()) = parent_id)" \
   'the opening date cannot be moved' \

@@ -24,6 +24,8 @@ The coding agent (Claude Code) loaded the skill at the start of the build and fo
 
 ## The yearly voice envelopes (23 Dec 2026)
 
+Their migration was rewritten once after our review, before any database outside CI had applied it.
+
 | Question | Skill reference | What it decided in this repo |
 |---|---|---|
 | Where can a recording live? | `backend-available.md` ("File storage: not available"), `integration-aws.md` (S3 needs a bucket and server code) | A `bytea` column behind the same lock as the words |
