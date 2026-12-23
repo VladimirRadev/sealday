@@ -87,7 +87,7 @@ create table public.answers (
   question    text not null check (char_length(question) between 1 and 120),
   words       text check (char_length(words) between 1 and 500),
   -- shortcut: recordings live in Postgres because Amplify Gen 3 has no file storage. 30 s of speech is
-  -- about 180 kB and the free plan holds 1 GB; move them to S3 when the database gets near its limit.
+  -- about 150 kB and the free plan holds 1 GB; move them to S3 when the database gets near its limit.
   audio       bytea check (octet_length(audio) between 1 and 600000),
   audio_type  text check (audio_type in ('audio/mp4', 'audio/webm', 'audio/ogg')),
   primary key (envelope_id, question_no),

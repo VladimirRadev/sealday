@@ -60,7 +60,7 @@ export function Birthday({ child, now }: { child?: Child; now: number }) {
     setBusy(true)
     try {
       if (!mic.current) {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1 } })
         const context = new AudioContext()
         const analyser = context.createAnalyser()
         context.createMediaStreamSource(stream).connect(analyser)

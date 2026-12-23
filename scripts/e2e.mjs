@@ -27,7 +27,7 @@ const js = async (expression) => {
   if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description)
   return result.result.value
 }
-const text = () => js('return document.querySelector("main").innerText')
+const text = () => js('return document.querySelector("main")?.innerText ?? ""')
 const until = async (what, seconds = 15) => {
   for (let i = 0; i < seconds * 5; i++) { if ((await text()).includes(what)) return true; await sleep(200) }
   return false
@@ -117,7 +117,7 @@ await goTo('/')
 check('after its minute the envelope opens by itself', await js('for (let i = 0; i < 400; i++) { if (document.querySelector(".answers .play")) return true; await new Promise((r) => setTimeout(r, 200)) } return false'))
 await sleep(600); await shot('8-opened')
 await js('document.querySelector(".answers .play").click()'); await sleep(1200)
-const heard = await js('const a = document.querySelector("audio"); return { at: a.currentTime, error: a.error?.message ?? null, type: (await (await fetch(a.src)).blob()).type, wave: document.querySelectorAll(".answers .wave line").length }')
+const heard = await js('const a = document.querySelector("audio"); const sound = await (await fetch(a.src)).blob(); return { at: a.currentTime, error: a.error?.message ?? null, type: sound.type, bytes: sound.size, wave: document.querySelectorAll(".answers .wave line").length }')
 check('the recording plays, and its wave is drawn from the sound', heard.at > 0.5 && !heard.error && heard.wave === 48, JSON.stringify(heard))
 
 // 5. When the microphone is refused, and the letters that were there before.
