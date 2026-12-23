@@ -51,7 +51,13 @@ jobs:
           curl -fs http://localhost:3001/health
           aws amplifygen3 local db lint
       - run: npm run check:seal
+      - name: Probe account deletion
+        run: |
+          U=http://localhost:3001; H='apikey: hpk_v1.local'; J='content-type: application/json'
+          curl -s -o /dev/null -c /tmp/jar -X POST $U/auth/sign-up/email -H "$H" -H "$J" -d '{"email":"probe@example.com","password":"probe-probe-1","name":"p"}'
+          curl -s -i -b /tmp/jar -X POST $U/auth/delete-user -H "$H" -H "$J" -H 'origin: http://localhost:3001' -d '{"password":"probe-probe-1"}' | sed 's/^/PROBE /'
       - name: The typed client matches the schema
+        if: always()
         run: |
           aws amplifygen3 local gen-types --output-file /tmp/db.types.ts
           diff /tmp/db.types.ts src/lib/db.types.ts

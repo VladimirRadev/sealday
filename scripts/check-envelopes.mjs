@@ -11,7 +11,9 @@ const stranger = await user('stranger')
 const anon = createClientFromEnv()
 
 const { data: now } = await parent.rpc('server_now')
-const at = (ms) => new Date(new Date(now).getTime() + ms).toISOString()
+const started = Date.now()
+/** A moment `ms` after now, on the database's clock. */
+const at = (ms) => new Date(new Date(now).getTime() + Date.now() - started + ms).toISOString()
 // 07:00 UTC on the 18th birthday of a child who turned `age` 100 days ago.
 const eighteenth = (age) => {
   const d = new Date(new Date(now).getTime() - 100 * 86_400_000)
@@ -43,7 +45,8 @@ check('the parent closes an envelope with a recording and words', !first.error &
 const shelf = await parent.from('envelopes').select('id, age, sealed_at').eq('child_id', lena)
 check('the envelope is on the shelf at once, with the age counted by the database', shelf.data?.length === 1 && shelf.data[0].age === 3, `age ${shelf.data?.[0]?.age}`)
 
-const quick = await addChild(parent, 'Quick', at(LOCK_SECONDS * 1000))
+const quickOpens = at(LOCK_SECONDS * 1000)
+const quick = await addChild(parent, 'Quick', quickOpens)
 const sealed = await parent.rpc('seal_envelope', { p_child_id: quick, p_answers: answers })
 const id = sealed.data
 
@@ -99,8 +102,7 @@ check('nobody can delete the example', (await anon.from('children').select('id')
 check('nobody can add to the example', refused(await parent.rpc('seal_envelope', { p_child_id: EXAMPLE, p_answers: answers })))
 
 // 6. After the date.
-const { data: later } = await parent.rpc('server_now')
-await sleep(Math.max(0, new Date(at(LOCK_SECONDS * 1000)) - new Date(later)) + 1500)
+await sleep(Math.max(0, new Date(quickOpens) - new Date(at(0))) + 1500)
 const open = await parent.from('answers').select('*').eq('envelope_id', id).order('question_no')
 check('AFTER: the parent gets the words', open.data?.[0]?.words === 'A bus.' && open.data?.length === 2, open.error?.message)
 check('AFTER: the recording comes back byte for byte', open.data?.[0]?.audio === `\\x${hex}`)
