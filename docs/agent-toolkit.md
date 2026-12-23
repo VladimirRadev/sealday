@@ -21,3 +21,12 @@ The coding agent (Claude Code) loaded the skill at the start of the build and fo
 | Pages | `backend-page-with-login.md` | Sign-in form and session check on load |
 | Types and lint | `backend-migrations-seed-types.md` | `local gen-types --output-file src/lib/db.types.ts`, `local db lint` returns `[]` |
 | Deploy | `deployment-deploy.md` | `aws amplifygen3 deploy` to `preview` first, production after the preview is checked |
+
+## The yearly voice envelopes (23 Dec 2026)
+
+| Question | Skill reference | What it decided in this repo |
+|---|---|---|
+| Where can a recording live? | `backend-available.md` ("File storage: not available"), `integration-aws.md` (S3 needs a bucket and server code) | A `bytea` column behind the same row level security as the words |
+| How large may a request be? | `backend-auth-data-api.md` (10 MiB on `/rest`), `firewall.md` (large bodies are only counted) | Up to five recordings of 600 kB in one call, sent as hex text |
+| How can a policy limit rows for one account? | `backend-auth-policies.md` (a policy that reads its own table fails with `42P17`) | A security definer function in a `private` schema that the Data API does not serve |
+| How long does the free plan keep data? | `backend-environments.md` (paused after 7 unused days) | Said openly in the README |

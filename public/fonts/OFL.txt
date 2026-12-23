@@ -1,8 +1,9 @@
-Gaegu, Patrick Hand and Caveat, Latin subsets from Google Fonts.
+Gaegu, Patrick Hand, Caveat and Vollkorn, Latin subsets from Google Fonts.
 
 Copyright 2018 The Gaegu Project Authors
 Copyright (c) 2010-2012 Patrick Wagesreiter (mail@patrickwagesreiter.at)
 Copyright 2014 The Caveat Project Authors (https://github.com/googlefonts/caveat)
+Copyright 2017 The Vollkorn Project Authors (https://github.com/FAlthausen/Vollkorn-Typeface)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

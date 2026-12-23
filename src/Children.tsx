@@ -4,7 +4,7 @@ import { Years } from './Envelope'
 import { QuestionPicker } from './First'
 import { fromHex, peaksOf } from './lib/audio'
 import { backend, explain, PRACTICE, type Child, type SealedEnvelope } from './lib/backend'
-import { ageAt, birthday, birthdayOpenAt, formatCountdown, formatDay, inWords } from './lib/time'
+import { ageAt, birthday, birthdayOpenAt, formatDay, formatWait, inWords } from './lib/time'
 import { Refusal } from './Refusal'
 
 /** The signed-in first page: a shelf for each child. */
@@ -114,7 +114,7 @@ function Shelf({ child, envelopes, now, onChange }: { child: Child; envelopes: S
           ) : <a className="btn btn-big" href={`#/ask/${child.id}`}>Ask {child.name} the five questions</a>}
         </div>
       )}
-      {!open && envelopes.length > 0 && <p className="muted">{practice ? 'It opens' : 'All of them open'} in {formatCountdown(left, now)}.</p>}
+      {!open && envelopes.length > 0 && <p className="muted">{practice ? 'It opens' : 'All of them open'} in {formatWait(new Date(child.opens_at), now)}.</p>}
       {!practice && (
         <Years from={Math.min(age, 17, ...ages)} sealed={ages} open={open} opensAt={child.opens_at}
           picked={picked?.age} onPick={open ? undefined : (a) => setPicked(envelopes.find((e) => e.age === a) ?? null)} />

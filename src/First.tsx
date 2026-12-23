@@ -4,7 +4,7 @@ import { Hand, Pocket, Wave, Years } from './Envelope'
 import { drawnPeaks } from './lib/audio'
 import { EXAMPLE, EXAMPLE_ANSWERS, EXAMPLE_FIRST_AGE } from './lib/example'
 import { QUESTIONS } from './lib/questions'
-import { formatCountdown, formatDay } from './lib/time'
+import { formatDay, formatWait } from './lib/time'
 import { Refusal } from './Refusal'
 
 const FIRST_ANSWER = EXAMPLE_ANSWERS[0][0]
@@ -34,7 +34,7 @@ export function First({ now }: { now: number }) {
         <button className="btn btn-big" onClick={press}>
           {step === 'said' ? 'Close the envelope' : step === 'closed' ? 'Try to listen' : `Go to the morning of ${formatDay(opens)}`}
         </button>
-        {step === 'closed' && <p className="muted" role="status">Closed. It opens in {formatCountdown(opens.getTime() - now, now)}.</p>}
+        {step === 'closed' && <p className="muted" role="status">Closed. It opens in {formatWait(opens, now)}.</p>}
         {step === 'refused' && <Refusal envelopeId={EXAMPLE.envelopeId} opensAt={EXAMPLE.opensAt} />}
         <p className="muted small">Mila is a made-up example. <a href="#/start">Start with your own child</a></p>
       </div>
@@ -56,8 +56,8 @@ export function Example() {
   return (
     <section className="opened">
       <p className="made-up">
-        This page is acted out. Mila is a made-up example and the year is not 2041 yet, so the waves are drawn and there is
-        no sound. We did not want to borrow a real child's voice. With your own envelopes you hear the recordings here.
+        This page is acted out: Mila is a made-up example, and it is not 2041 yet. There is no sound, because we did not want to
+        borrow a real child's voice.
       </p>
       <h1>{formatDay(new Date(EXAMPLE.opensAt))}. Mila is eighteen, and all fifteen envelopes are open.</h1>
       <Years open from={EXAMPLE_FIRST_AGE} sealed={EXAMPLE_ANSWERS[0].map((_, i) => EXAMPLE_FIRST_AGE + i)} opensAt={EXAMPLE.opensAt} />

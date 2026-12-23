@@ -29,6 +29,18 @@ export function formatCountdown(ms: number, from: number = Date.now()): string {
   return total >= DAY ? `${plural(Math.floor(total / DAY), 'day')} ${clock}` : clock
 }
 
+/**
+ * The wait until a birthday, in calendar days, so that an envelope closed on the fourth birthday opens "in 14 years"
+ * and not "in 13 years, 365 days". Under a month it is the ticking clock.
+ */
+export function formatWait(opensAt: Date, now: number): string {
+  const left = opensAt.getTime() - now
+  if (left < 30 * DAY) return formatCountdown(left, now)
+  const day = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())
+  const from = day(new Date(now))
+  return formatCountdown(day(opensAt) - from, from).replace(/, 0 days$/, '')
+}
+
 export type Preset = 'minute' | 'week' | 'year' | 'fiveYears'
 
 export const PRESETS: { id: Preset; label: string }[] = [

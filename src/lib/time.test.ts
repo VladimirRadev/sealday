@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ageAt, birthday, birthdayOpenAt, formatCountdown, presetOpenAt } from './time'
+import { ageAt, birthday, birthdayOpenAt, formatCountdown, formatWait, presetOpenAt } from './time'
 
 const DAY = 86_400_000
 
@@ -86,5 +86,18 @@ describe('birthday', () => {
   it('gives the day a child reaches an age', () => {
     expect(birthday('2041-04-02T07:00:00Z', 4).toISOString()).toBe('2027-04-02T07:00:00.000Z')
     expect(birthday('2041-04-02T07:00:00Z', 18).toISOString()).toBe('2041-04-02T07:00:00.000Z')
+  })
+})
+
+describe('formatWait', () => {
+  it('counts whole calendar days, whatever the time of day', () => {
+    const evening = new Date(2026, 11, 23, 21, 40).getTime()
+    expect(formatWait(new Date(2040, 11, 23, 7), evening)).toBe('14 years')
+    expect(formatWait(new Date(2041, 3, 2, 7), evening)).toBe('14 years, 100 days')
+    expect(formatWait(new Date(2027, 11, 24, 7), evening)).toBe('1 year, 1 day')
+  })
+  it('ticks in the last month', () => {
+    const now = Date.UTC(2041, 3, 1, 7)
+    expect(formatWait(new Date(now + 60_000), now)).toBe('00:01:00')
   })
 })

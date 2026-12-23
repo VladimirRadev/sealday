@@ -4,7 +4,7 @@ import { peaksOf, recorderType, toHex } from './lib/audio'
 import { backend, explain, PRACTICE, type Child } from './lib/backend'
 import { leave } from './lib/leave'
 import { QUESTIONS } from './lib/questions'
-import { ageAt, formatCountdown, formatDay, inWords } from './lib/time'
+import { ageAt, formatDay, formatWait, inWords } from './lib/time'
 import { Refusal } from './Refusal'
 
 const MAX_SECONDS = 30
@@ -120,7 +120,7 @@ export function Birthday({ child, now }: { child?: Child; now: number }) {
       if (!target) {
         const opens_at = new Date(now + 60_000).toISOString()
         const { data, error } = await backend().from('children').insert({ name: PRACTICE, opens_at }).select().single()
-        if (error) return setProblem(explain(error))
+        if (error) return setProblem(`${explain(error)} Your answers are still on this page.`)
         target = data
         made = data.id
       }
@@ -167,7 +167,7 @@ export function Birthday({ child, now }: { child?: Child; now: number }) {
       <div className="act">
         <button className={`btn btn-big ${recorder ? 'recording' : ''}`} onClick={press} aria-disabled={busy}>{label}</button>
         <p className="muted" role="status">
-          {closed ? (left > 0 ? `It opens in ${formatCountdown(left, now)}.` : 'It is open now.')
+          {closed ? (left > 0 ? `It opens in ${formatWait(new Date(closed.opensAt), now)}.` : 'It is open now.')
             : recorder ? `Listening. ${Math.floor(levels.length / 10)} of ${MAX_SECONDS} seconds`
             : draft.sound ? `${Math.round(draft.sound.seconds)} seconds recorded.`
             : 'Up to 30 seconds.'}
