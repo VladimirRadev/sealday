@@ -4,29 +4,8 @@
 //   CHECK_PASSWORD="$(openssl rand -base64 18)" node scripts/check-seal.mjs
 // It signs up three throwaway users and prints their emails; delete them afterwards with
 //   aws amplifygen3 local backend user delete --email <email> --yes
-import { createClientFromEnv } from '@aws-amplifygen3/backend-client-js'
+import { check, createClientFromEnv, finish, sleep, user } from './check-helpers.mjs'
 
-const password = process.env.CHECK_PASSWORD
-if (!password) throw new Error('set CHECK_PASSWORD to a throwaway password')
-
-const results = []
-function check(name, ok, detail = '') {
-  results.push({ name, ok })
-  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`)
-}
-
-async function user(tag, name = `Check ${tag}`) {
-  const backend = createClientFromEnv() // in Node each client is its own session
-  const email = `check-${tag}-${Date.now()}@example.com`
-  console.log('test user:', email)
-  for (const r of [
-    await backend.auth.signUp.email({ email, password, name }),
-    await backend.auth.signIn.email({ email, password }),
-  ]) if (r.error) throw new Error(`${tag}: ${r.error.message}`)
-  return backend
-}
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const LOCK_SECONDS = 6
 
 const a = await user('author')
@@ -103,6 +82,4 @@ try {
   if (id) await a.from('letters').delete().eq('id', id) // the body goes with it (on delete cascade)
 }
 
-const failed = results.filter((r) => !r.ok).length
-console.log(`\n${results.length - failed}/${results.length} checks passed`)
-process.exitCode = failed ? 1 : 0
+finish()

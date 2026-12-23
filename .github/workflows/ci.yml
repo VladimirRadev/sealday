@@ -51,5 +51,18 @@ jobs:
           curl -fs http://localhost:3001/health
           aws amplifygen3 local db lint
       - run: npm run check:seal
+      - name: The typed client matches the schema
+        run: |
+          aws amplifygen3 local gen-types --output-file /tmp/db.types.ts
+          diff /tmp/db.types.ts src/lib/db.types.ts
+      - name: The checks notice when the lock is taken away
+        if: always()
+        run: sh scripts/check-lock-removed.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rls
+          path: /tmp/db.types.ts
+          if-no-files-found: ignore
       - if: failure()
         run: cat /tmp/local-run.log

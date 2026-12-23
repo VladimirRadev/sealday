@@ -9,7 +9,7 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run",
-    "check:seal": "sh scripts/check-seal.sh"
+    "check:seal": "sh scripts/check-seal.sh scripts/check-seal.mjs && sh scripts/check-seal.sh scripts/check-envelopes.mjs"
   },
   "dependencies": {
     "@aws-amplifygen3/auth-js": "^1.0.0",
