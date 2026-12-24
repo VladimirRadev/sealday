@@ -133,6 +133,17 @@ await js('document.querySelector(".answers .play").click()'); await sleep(1200)
 const heard = await js('const a = document.querySelector("audio"); const sound = await (await fetch(a.src)).blob(); return { at: a.currentTime, error: a.error?.message ?? null, type: sound.type, bytes: sound.size, wave: document.querySelectorAll(".answers .wave line").length }')
 check('the recording plays, and its wave is drawn from the sound', heard.at > 0.5 && !heard.error && heard.wave === 5 * 48, JSON.stringify(heard))
 
+// A recorder that delivers nothing (seen with a two-channel stream in Chrome's mp4 encoder): say so, and use another format the next time.
+await goTo('/practice'); await sleep(300)
+await js(`const Real = MediaRecorder; let broken
+  window.MediaRecorder = class extends Real {
+    constructor(stream, options) { super(stream, options); broken ??= options.mimeType; if (options.mimeType === broken) Object.defineProperty(this, 'ondataavailable', { set() {} }) }
+  }`)
+await press('Record the answer'); await sleep(1800); await press('Stop')
+check('an empty recording is not called too short', await until('The sound did not arrive') && !(await text()).includes('too short'))
+await press('Record the answer'); await sleep(1800); await press('Stop')
+check('the next try records in another format', await until('seconds recorded'))
+
 // 5. When the microphone is refused, and the letters that were there before.
 await send('Browser.setPermission', { permission: { name: 'microphone' }, setting: 'denied', origin: site })
 await goTo('/practice'); await sleep(300)
