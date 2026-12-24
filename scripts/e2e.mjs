@@ -143,6 +143,7 @@ await press('Record the answer'); await sleep(1800); await press('Stop')
 check('an empty recording is not called too short', await until('The sound did not arrive') && !(await text()).includes('too short'))
 await press('Record the answer'); await sleep(1800); await press('Stop')
 check('the next try records in another format', await until('seconds recorded'))
+await goTo('/')
 
 // 5. When the microphone is refused, and the letters that were there before.
 await send('Browser.setPermission', { permission: { name: 'microphone' }, setting: 'denied', origin: site })
