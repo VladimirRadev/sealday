@@ -12,7 +12,7 @@ clock: until the day comes, the reply is `[]` for everybody, the parent who made
 Built for the AWS **Amplify Your Ideas** competition, category **Personal Expression**, on **AWS Amplify Gen 3**
 (hosting, managed Postgres, sign-in and the Data API, all from one `amplify.jsonc`).
 
-- Live app: added here after the first `aws amplifygen3 deploy`
+- Live app: https://sealday.amplify.app
 - Video: added here after upload
 - Licence: MIT
 
