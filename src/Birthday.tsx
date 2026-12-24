@@ -31,6 +31,7 @@ export function Birthday({ child, now }: { child?: Child; now: number }) {
   const stoppedAt = useRef(0)
   const gone = useRef(false)
   const request = useRef(0)
+  const unusable = useRef('') // a format whose recorder delivered nothing here
   const firstTry = useRef(0)
   const mic = useRef<{ stream: MediaStream; context: AudioContext; analyser: AnalyserNode } | null>(null)
 
@@ -60,7 +61,7 @@ export function Birthday({ child, now }: { child?: Child; now: number }) {
 
   const record = async () => {
     setProblem('')
-    const type = typeof MediaRecorder === 'undefined' ? null : recorderType((t) => MediaRecorder.isTypeSupported(t))
+    const type = typeof MediaRecorder === 'undefined' ? null : recorderType((t) => t !== unusable.current && MediaRecorder.isTypeSupported(t))
     if (!type || !navigator.mediaDevices) {
       setTyping(true)
       return setProblem('This browser cannot record sound. Write the answer down instead.')
@@ -99,7 +100,11 @@ export function Birthday({ child, now }: { child?: Child; now: number }) {
         stoppedAt.current = Date.now()
         const seconds = (Date.now() - startedAt) / 1000
         const blob = new Blob(parts, { type: type.store })
-        if (seconds < 0.7 || !blob.size) return setProblem('That was too short to keep. Press the button, let the child speak, then press it again.')
+        if (seconds >= 0.7 && !blob.size) {
+          unusable.current = type.record
+          return setProblem('The sound did not arrive. Press the button and record it again, or write the answer down.')
+        }
+        if (seconds < 0.7) return setProblem('That was too short to keep. Press the button, let the child speak, then press it again.')
         if (blob.size > MAX_BYTES) return setProblem('That recording is too large to keep. Record a shorter answer.')
         if (Math.max(...heard) < 0.01) setProblem('We heard almost nothing. Move closer to the microphone and record it again.')
         change({ sound: { blob, seconds, peaks: peaksOf(Float32Array.from(heard), Math.min(heard.length, 48)) } })
