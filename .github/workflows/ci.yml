@@ -1,0 +1,83 @@
+name: CI
+on:
+  push:
+  pull_request:
+
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  # Boots the real Amplify Gen 3 local backend (Postgres + auth + Data API) and proves the time lock.
+  rls:
+    runs-on: ubuntu-latest
+    env:
+      AWS_DEFAULT_REGION: us-east-1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Install AWS CLI v2.44.5 (amplifygen3 commands)
+        run: |
+          curl -sSfL https://awscli.amazonaws.com/awscli-exe-linux-x86_64-2.44.5.zip -o /tmp/awscliv2.zip
+          unzip -q /tmp/awscliv2.zip -d /tmp/awscli
+          sudo /tmp/awscli/aws/install --update
+          aws --version
+      - name: Start the local stack and apply migrations
+        run: |
+          # No --image-version: a pinned image needs AWS credentials for the signer revocation check.
+          # The pinned CLI above picks the current signed release and verifies it without credentials.
+          nohup aws amplifygen3 local run > /tmp/local-run.log 2>&1 &
+          PID=$!
+          # "Local backend is running" is printed after the migrations are applied.
+          for i in $(seq 1 120); do
+            grep -q "Local backend is running" /tmp/local-run.log && break
+            kill -0 $PID 2>/dev/null || break
+            sleep 3
+          done
+          grep "Local backend is running" /tmp/local-run.log
+          curl -fs http://localhost:3001/health
+          aws amplifygen3 local db lint --schema public,private --fail-on error
+      - run: npm run check:seal
+      - name: Deleted means deleted
+        run: |
+          # The test users are gone. Only the five answers of the made-up example may be left, also behind the lock.
+          aws amplifygen3 local db query "select (select count(*) from public.answers) || ' answers, ' || (select count(*) from public.envelopes) || ' envelope, ' || (select count(*) from public.children) || ' child' as rest" | tee /tmp/rest.txt
+          grep -q "5 answers, 1 envelope, 1 child" /tmp/rest.txt
+      - name: The whole idea in a real browser with a fake microphone
+        if: always()
+        run: |
+          google-chrome --headless=new --mute-audio --remote-debugging-port=9222 --use-fake-device-for-media-stream \
+            --user-data-dir=/tmp/e2e-chrome about:blank > /tmp/chrome.log 2>&1 &
+          for i in $(seq 1 30); do curl -fs http://127.0.0.1:9222/json/version > /dev/null && break; sleep 1; done
+          node scripts/e2e.mjs http://localhost:5173 /tmp/screens
+      - name: The typed client matches the schema
+        if: always()
+        run: |
+          aws amplifygen3 local gen-types --output-file /tmp/db.types.ts
+          diff /tmp/db.types.ts src/lib/db.types.ts
+      - name: The checks notice when the lock is taken away
+        if: always()
+        run: sh scripts/check-lock-removed.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rls
+          path: |
+            /tmp/db.types.ts
+            /tmp/screens
+          if-no-files-found: ignore
+      - if: failure()
+        run: cat /tmp/local-run.log
