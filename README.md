@@ -13,7 +13,7 @@ Built for the AWS **Amplify Your Ideas** competition, category **Personal Expres
 (hosting, managed Postgres, sign-in and the Data API, all from one `amplify.jsonc`).
 
 - Live app: https://sealday.amplify.app
-- Video: added here after upload
+- Video (2:44): https://youtu.be/SXIEiM5IPrQ
 - Licence: MIT
 
 ![The first screen](docs/screenshots/1-first.png)
